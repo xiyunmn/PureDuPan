@@ -23,8 +23,7 @@ internal object BaiduHomeUiHookPoints {
             BaiduSharedHookPoints.HOME_SAVE_CARD_NO_ARG_BLOCKED_METHODS,
         saveCardRedPotMethodNames = BaiduSharedHookPoints.HOME_SAVE_CARD_RED_POT_METHODS,
         recentCardDataUseCaseClassNames = BaiduSharedHookPoints.HOME_RECENT_CARD_DATA_USE_CASES,
-        recentCardViewModelClassNames =
-            BaiduHomeCardHookPoints.RECENT_CARD_VIEW_MODELS,
+        recentCardViewModelClassNames = BaiduHomeCardHookPoints.RECENT_CARD_VIEW_MODELS,
         supportsRecentScrollRangeAdjustment = true,
         home25aiContextCompanionClassName = BaiduSharedHookPoints.HOME25AI_CONTEXT_COMPANION,
         loadHomeBannerMethodName = BaiduSharedHookPoints.HOME25AI_LOAD_HOME_BANNER_METHOD,

@@ -8,6 +8,10 @@ import java.lang.reflect.Modifier
 internal object HomeSaveCardBindingResolver {
     private val writers = mutableMapOf<Class<*>, Method?>()
 
+    fun disposeForReload() {
+        synchronized(writers) { writers.clear() }
+    }
+
     data class CapturedCallback(val method: Method, val owner: Field)
 
     fun stateCollector(collector: Class<*>, card: Class<*>): CapturedCallback? =

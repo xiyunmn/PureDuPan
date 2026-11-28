@@ -10,7 +10,7 @@ import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
-import kotlin.math.max
+import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.membercard.MemberCardBackgroundRenderer
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -186,46 +186,30 @@ internal class MemberCardBackgroundEditorView(
     }
 
     private fun configureMatrix(target: RectF) {
-        val targetWidth = target.width().coerceAtLeast(1f)
-        val targetHeight = target.height().coerceAtLeast(1f)
-        val sourceWidth = bitmap.width.toFloat().coerceAtLeast(1f)
-        val sourceHeight = bitmap.height.toFloat().coerceAtLeast(1f)
-        val normalizedRotation = ((rotationDegrees % 360) + 360) % 360
-        val rotatedWidth = if (normalizedRotation % 180 == 0) sourceWidth else sourceHeight
-        val rotatedHeight = if (normalizedRotation % 180 == 0) sourceHeight else sourceWidth
-        val coverScale = max(targetWidth / rotatedWidth, targetHeight / rotatedHeight)
-        val userScale = scalePercent.coerceIn(100, 300) / 100f
-        val drawScale = coverScale * userScale
-        val overflowX = ((rotatedWidth * drawScale) - targetWidth).coerceAtLeast(0f) / 2f
-        val overflowY = ((rotatedHeight * drawScale) - targetHeight).coerceAtLeast(0f) / 2f
-        val offsetX = overflowX * offsetXPermille.coerceIn(-1000, 1000) / 1000f
-        val offsetY = overflowY * offsetYPermille.coerceIn(-1000, 1000) / 1000f
-
-        matrix.reset()
-        matrix.postTranslate(-sourceWidth / 2f, -sourceHeight / 2f)
-        matrix.postRotate(normalizedRotation.toFloat())
-        // 旋转后沿取景框水平方向镜像，拖动偏移仍使用屏幕坐标。
-        matrix.postScale(if (mirrored) -drawScale else drawScale, drawScale)
-        matrix.postTranslate(
-            target.left + targetWidth / 2f + offsetX,
-            target.top + targetHeight / 2f + offsetY,
+        MemberCardBackgroundRenderer.buildBackgroundMatrix(
+            sourceWidth = bitmap.width.toFloat().coerceAtLeast(1f),
+            sourceHeight = bitmap.height.toFloat().coerceAtLeast(1f),
+            targetWidth = target.width().coerceAtLeast(1f),
+            targetHeight = target.height().coerceAtLeast(1f),
+            scalePercent = scalePercent,
+            rotationDegrees = rotationDegrees,
+            mirrored = mirrored,
+            offsetXPermille = offsetXPermille,
+            offsetYPermille = offsetYPermille,
+            targetLeft = target.left,
+            targetTop = target.top,
+            outMatrix = matrix,
         )
     }
 
     private fun calculateOverflow(target: RectF): Pair<Float, Float> {
-        val targetWidth = target.width().coerceAtLeast(1f)
-        val targetHeight = target.height().coerceAtLeast(1f)
-        val sourceWidth = bitmap.width.toFloat().coerceAtLeast(1f)
-        val sourceHeight = bitmap.height.toFloat().coerceAtLeast(1f)
-        val normalizedRotation = ((rotationDegrees % 360) + 360) % 360
-        val rotatedWidth = if (normalizedRotation % 180 == 0) sourceWidth else sourceHeight
-        val rotatedHeight = if (normalizedRotation % 180 == 0) sourceHeight else sourceWidth
-        val coverScale = max(targetWidth / rotatedWidth, targetHeight / rotatedHeight)
-        val userScale = scalePercent.coerceIn(100, 300) / 100f
-        val drawScale = coverScale * userScale
-        return Pair(
-            ((rotatedWidth * drawScale) - targetWidth).coerceAtLeast(0f) / 2f,
-            ((rotatedHeight * drawScale) - targetHeight).coerceAtLeast(0f) / 2f,
+        return MemberCardBackgroundRenderer.calculateOverflow(
+            sourceWidth = bitmap.width.toFloat().coerceAtLeast(1f),
+            sourceHeight = bitmap.height.toFloat().coerceAtLeast(1f),
+            targetWidth = target.width().coerceAtLeast(1f),
+            targetHeight = target.height().coerceAtLeast(1f),
+            scalePercent = scalePercent,
+            rotationDegrees = rotationDegrees,
         )
     }
 

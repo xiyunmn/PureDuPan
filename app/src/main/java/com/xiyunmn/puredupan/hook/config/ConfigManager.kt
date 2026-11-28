@@ -2,10 +2,8 @@ package com.xiyunmn.puredupan.hook.config
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.xiyunmn.puredupan.hook.BuildConfig
 import com.xiyunmn.puredupan.hook.config.model.FeatureAvailabilityStatus
 import com.xiyunmn.puredupan.hook.config.model.FeatureKeys
-import com.xiyunmn.puredupan.hook.config.model.MarketingPopup
 import com.xiyunmn.puredupan.hook.config.runtime.ConfigHostRuntime
 import com.xiyunmn.puredupan.hook.config.runtime.DexKitSettingsRuntime
 import com.xiyunmn.puredupan.hook.config.runtime.FeatureAvailabilityRuntime
@@ -15,7 +13,6 @@ object ConfigManager {
     const val USER_SETTINGS_PREFS_NAME = "wangpan_user_settings"
     const val MODULE_STATE_PREFS_NAME = "wangpan_module_state"
     const val PREFS_NAME = USER_SETTINGS_PREFS_NAME
-    private const val KEY_USER_SETTINGS_VERSION_CODE = "user_settings_version_code"
     private val CONTENT_POSITION_CACHE_INVALIDATION_KEYS = setOf(
         FeatureKeys.KEY_MY_PAGE_CUSTOMIZE,
         FeatureKeys.KEY_MY_PAGE_CONTENT_AUTO_FOLLOW_MEMBER_CARD,
@@ -216,7 +213,6 @@ object ConfigManager {
     @Volatile private var prefs: SharedPreferences? = null
     @Volatile private var appContext: Context? = null
     @Volatile private var activePrefsName: String? = null
-    @Volatile private var activeModuleStatePrefsName: String? = null
     @Volatile private var settingsSnapshot: SettingsSnapshot = SettingsSnapshot()
     @Volatile private var lastLoggedSettingsSnapshotHash: Int? = null
     @Volatile private var prefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
@@ -394,16 +390,15 @@ object ConfigManager {
             appContext = appCtx
             prefs = p
             activePrefsName = targetPrefsName
-            activeModuleStatePrefsName = namespacedModuleStatePrefsName(appCtx.packageName)
             XposedCompat.setDetailedLoggingProvider { shouldOutputDetailedLogs() }
             DexKitSettingsRuntime.bindRuntimeProvider(
                 appContextProvider = { getAppContext() },
                 moduleStatePrefsProvider = { context -> getModuleStatePrefs(context) },
             )
-            applyFeatureAvailabilityInternal(
-                ConfigHostRuntime.featureStatusMapFor(appCtx),
-            )
-            ensureUserSettingsVersion(p)
+            val featureStatusMap = ConfigHostRuntime.featureStatusMapFor(appCtx)
+            applyFeatureAvailabilityInternal(featureStatusMap)
+            val supportedKeys = featureStatusMap.filterValues { it.isSupported() }.keys
+            UserSettingsMigration.ensure(p, supportedKeys)
 
             val snapshot = refreshUserSettingsSnapshot(p)
             StartupSplashSettingsSync.publish(appCtx, snapshot.isAdaptiveStartupSplashEnabled)
@@ -477,32 +472,6 @@ object ConfigManager {
         XposedCompat.logD("[ConfigManager] content position cache invalidated")
     }
 
-    private fun ensureUserSettingsVersion(p: SharedPreferences) {
-        val currentVersion = BuildConfig.VERSION_CODE
-        val minSupportedVersion = BuildConfig.MIN_SUPPORTED_USER_SETTINGS_VERSION_CODE
-            .coerceAtMost(currentVersion)
-        val storedVersion = p.getInt(KEY_USER_SETTINGS_VERSION_CODE, 0)
-
-        if (storedVersion < minSupportedVersion) {
-            p.edit()
-                .clear()
-                .putInt(KEY_USER_SETTINGS_VERSION_CODE, currentVersion)
-                .apply()
-            XposedCompat.log(
-                "[ConfigManager] user settings reset: " +
-                    "storedVersion=$storedVersion, minSupportedVersion=$minSupportedVersion, " +
-                    "currentVersion=$currentVersion"
-            )
-            return
-        }
-
-        if (storedVersion != currentVersion) {
-            p.edit()
-                .putInt(KEY_USER_SETTINGS_VERSION_CODE, currentVersion)
-                .apply()
-        }
-    }
-
     fun getPrefs(context: Context): SharedPreferences {
         prefs?.let { return it }
         init(context)
@@ -522,27 +491,12 @@ object ConfigManager {
 
     fun getAppContext(): Context? = appContext
 
-    fun resetRuntimeAfterUserDataClear(context: Context) {
-        synchronized(this) {
-            prefsListener?.let { listener ->
-                prefs?.unregisterOnSharedPreferenceChangeListener(listener)
-            }
-            prefsListener = null
-            prefs = null
-            appContext = null
-            activePrefsName = null
-            activeModuleStatePrefsName = null
-            settingsSnapshot = SettingsSnapshot()
-        }
-        init(context.applicationContext ?: context)
-    }
-
     fun shouldOutputDetailedLogs(): Boolean {
         return settingsSnapshot.isDetailedLoggingEnabled
     }
 
     private fun refreshUserSettingsSnapshot(p: SharedPreferences): SettingsSnapshot {
-        val snapshot = buildSettingsSnapshot(p)
+        val snapshot = SettingsSnapshotBuilder.build(p, doesCurrentHostSupportDexKit(), ::isFeatureAvailable)
         replaceSettingsSnapshot(snapshot)
         return snapshot
     }
@@ -565,410 +519,9 @@ object ConfigManager {
         )
     }
 
-    private fun buildSettingsSnapshot(p: SharedPreferences): SettingsSnapshot {
-        fun featureBoolean(key: String, defaultValue: Boolean = false): Boolean {
-            return p.getBoolean(key, defaultValue) && isFeatureAvailable(key)
-        }
-        fun featureInt(key: String, defaultValue: Int): Int {
-            return if (isFeatureAvailable(key)) p.getInt(key, defaultValue) else defaultValue
-        }
-        val selectedMarketingPopups = MarketingPopup.entries.filterTo(linkedSetOf()) { option ->
-            isFeatureAvailable(option.key) && MarketingPopup.savedValue(
-                option.key, p::contains,
-            ) { key -> p.getBoolean(key, false) }
-        }
-        val hasPopupOptionEnabled = selectedMarketingPopups.isNotEmpty() || featureBoolean(KEY_BLOCK_IN_APP_DIALOG) ||
-            featureBoolean(KEY_BLOCK_UPDATE_DIALOG) || featureBoolean(KEY_BLOCK_FULL_SCREEN_BACKUP) ||
-            featureBoolean(KEY_BLOCK_SHARE_PUSH_GUIDE) || featureBoolean(KEY_BLOCK_APP_STORE_REVIEW) ||
-            featureBoolean(KEY_BLOCK_NON_WIFI_DOWNLOAD_DIALOG) || featureBoolean(KEY_BLOCK_NOTIFICATION_PROMPT) ||
-            featureBoolean(KEY_REMOVE_HOME_FAB)
-        val popupBlockEnabled = featureBoolean(KEY_POPUP_BLOCK, hasPopupOptionEnabled)
-        fun popupBoolean(key: String): Boolean = popupBlockEnabled && featureBoolean(key)
-        val homeRecentItemLimitEnabled = featureBoolean(KEY_HOME_RECENT_ITEM_LIMIT_ENABLED, false)
-        val homeRecentItemLimit = featureInt(KEY_HOME_RECENT_ITEM_LIMIT, 3).coerceIn(1, 10)
-        val homeSaveItemLimitEnabled = featureBoolean(KEY_HOME_SAVE_ITEM_LIMIT_ENABLED, false)
-        val homeSaveItemLimit = featureInt(KEY_HOME_SAVE_ITEM_LIMIT, 3).coerceIn(1, 10)
-        val homeLinkItemLimitEnabled = featureBoolean(KEY_HOME_LINK_ITEM_LIMIT_ENABLED, false)
-        val homeLinkItemLimit = (
-            if (isFeatureAvailable(KEY_HOME_LINK_ITEM_LIMIT)) {
-                if (p.contains(KEY_HOME_LINK_ITEM_LIMIT)) {
-                    p.getInt(KEY_HOME_LINK_ITEM_LIMIT, 3)
-                } else {
-                    p.getInt(KEY_HOME_SAVE_ITEM_LIMIT, 3)
-                }
-            } else {
-                3
-            }
-            ).coerceIn(1, 10)
-        val memberCardBackgroundReplaced = featureBoolean(KEY_REPLACE_MEMBER_CARD_BACKGROUND)
-        val memberCardBackgroundDimLightPercent =
-            featureInt(KEY_MEMBER_CARD_BACKGROUND_DIM_LIGHT_PERCENT, 0).coerceIn(0, 100)
-        val memberCardBackgroundDimDarkPercent =
-            featureInt(KEY_MEMBER_CARD_BACKGROUND_DIM_DARK_PERCENT, 0).coerceIn(0, 100)
-        val memberCardBackgroundUri = p.getString(KEY_MEMBER_CARD_BACKGROUND_URI, null)
-        val memberCardClickRemoved = featureBoolean(KEY_REMOVE_MEMBER_CARD_CLICK, false)
-        val memberCardBackgroundViewedOnClick =
-            memberCardBackgroundReplaced &&
-                !memberCardBackgroundUri.isNullOrBlank() &&
-                featureBoolean(KEY_VIEW_MEMBER_CARD_BACKGROUND_ON_CLICK, false)
-        val hasMemberCardOptionEnabled =
-            memberCardBackgroundReplaced ||
-                memberCardBackgroundDimLightPercent > 0 ||
-                memberCardBackgroundDimDarkPercent > 0 ||
-                featureBoolean(KEY_MEMBER_CARD_SIZE_ADJUST, false) ||
-                featureBoolean(KEY_HIDE_MEMBER_CARD_OPERATION, false) ||
-                featureBoolean(KEY_HIDE_MEMBER_CARD_BENEFIT, false) ||
-                featureBoolean(KEY_HIDE_MEMBER_CARD_FIRST_BENEFIT, false) ||
-                featureBoolean(KEY_HIDE_MEMBER_CARD_SECOND_BENEFIT, false) ||
-                featureBoolean(KEY_HIDE_MEMBER_CARD_THIRD_BENEFIT, false) ||
-                featureBoolean(KEY_HIDE_MEMBER_CARD_BENEFIT_BAR, false) ||
-                featureBoolean(KEY_HIDE_MEMBER_CARD_SVIP_LEVEL, false) ||
-                featureBoolean(KEY_HIDE_MEMBER_CARD_SVIP_STATUS, false) ||
-                featureBoolean(KEY_HIDE_MEMBER_CARD_RENEW_BUTTON, false) ||
-                featureBoolean(KEY_HIDE_INTL_MEMBER_CARD_SVIP_LEVEL, false) ||
-                featureBoolean(KEY_HIDE_INTL_MEMBER_CARD_UPGRADE_BUTTON, false) ||
-                memberCardClickRemoved ||
-                memberCardBackgroundViewedOnClick
-        val hasHomeCustomizeOptionEnabled =
-            featureBoolean(KEY_HIDE_HOME_TOP_PROMOTION, readHomeTopPromotionHidden(p)) ||
-                featureBoolean(KEY_HIDE_HOME_SEARCH_PLACEHOLDER, false) ||
-                featureBoolean(KEY_HIDE_HOME_SEARCH_AIGC_ICON, false) ||
-                featureBoolean(KEY_HIDE_HOME_TOOLBAR, false) ||
-                featureBoolean(KEY_HOME_TOP_BAR_LOCK_ENABLED, false) ||
-                featureBoolean(KEY_HIDE_HOME_RECOMMEND_SECTION, false) ||
-                featureBoolean(KEY_HIDE_HOME_MEMORIES_SECTION, false) ||
-                featureBoolean(KEY_HIDE_HOME_SAVE_SECTION, false) ||
-                featureBoolean(KEY_HIDE_HOME_RECENT_SECTION, false) ||
-                featureBoolean(KEY_HIDE_HOME_RECENT_SAVE_CARD, false) ||
-                featureBoolean(KEY_HIDE_HOME_INSPIRATION_SECTION, false) ||
-                featureBoolean(KEY_DISABLE_HOME_PULL_UP_KUKUAI, false) ||
-                featureBoolean(KEY_DISABLE_HOME_PULL_DOWN_REFRESH, false) ||
-                homeRecentItemLimitEnabled ||
-                featureBoolean(KEY_HOME_SAVE_VERTICAL_LAYOUT, false) ||
-                homeSaveItemLimitEnabled ||
-                homeLinkItemLimitEnabled
-        val hasFilePageOptionEnabled =
-            featureBoolean(KEY_HIDE_FILE_PAGE_BOTTOM_SAFETY_TIP, false) ||
-                featureBoolean(KEY_BLOCK_ALBUM_BACKUP_BAR, false) ||
-                featureBoolean(KEY_BLOCK_TRANSFER_SVIP_CARD, false)
-        val hasDownloadPageOptionEnabled =
-            featureBoolean(KEY_HIDE_DOWNLOAD_PAGE_GAME_GUIDE, false) ||
-                featureBoolean(KEY_HIDE_DOWNLOAD_PAGE_PROMOTION_AD, false) ||
-                featureBoolean(KEY_HIDE_DOWNLOAD_PAGE_MEMBER_PROMOTION, false)
-        val hasSearchPageOptionEnabled =
-            featureBoolean(KEY_HIDE_SEARCH_PAGE_AI_ENTRY, false) ||
-                featureBoolean(KEY_HIDE_SEARCH_PAGE_PLACEHOLDER, false) ||
-                featureBoolean(KEY_HIDE_SEARCH_PAGE_HISTORY, false) ||
-                featureBoolean(KEY_HIDE_SEARCH_PAGE_RECOMMEND, false) ||
-                featureBoolean(KEY_HIDE_INTL_SEARCH_PAGE_SVIP_BANNER, false) ||
-                featureBoolean(KEY_HIDE_SEARCH_PAGE_VOICE_SEARCH, false)
-        val myPageContentAutoFollowMemberCard =
-            featureBoolean(KEY_MY_PAGE_CONTENT_AUTO_FOLLOW_MEMBER_CARD, false)
-        val myPageContentManualOffset =
-            !myPageContentAutoFollowMemberCard &&
-                featureBoolean(KEY_MY_PAGE_CONTENT_MANUAL_OFFSET, false)
-        val hasMyPageOptionEnabled =
-            myPageContentAutoFollowMemberCard ||
-                myPageContentManualOffset ||
-                featureBoolean(KEY_HIDE_RENEW_BUTTON, false) ||
-                featureBoolean(KEY_REMOVE_GAME_CENTER, false) ||
-                featureBoolean(KEY_REMOVE_ABOUT_ME_BANNER, false) ||
-                featureBoolean(KEY_REMOVE_MY_SERVICE, false) ||
-                featureBoolean(KEY_HIDE_ABOUT_ME_COIN_CENTER_BUBBLE, false) ||
-                featureBoolean(KEY_HIDE_ABOUT_ME_SIGN_IN_DOT, false) ||
-                featureBoolean(KEY_HIDE_ABOUT_ME_AI_COIN_ASSET, false) ||
-                featureBoolean(KEY_HIDE_ABOUT_ME_MANAGE_SPACE_TEXT, false) ||
-                featureBoolean(KEY_HIDE_ABOUT_ME_REWARD_TEXT, false) ||
-                featureBoolean(KEY_HIDE_ABOUT_ME_ACCOUNT_EXIT_TEXT, false) ||
-                featureBoolean(KEY_HIDE_ABOUT_ME_STAR_SKIN_TEXT, false)
-        val hasBottomBarOptionEnabled =
-            featureBoolean(KEY_REPLACE_BOTTOM_AI, false) ||
-                featureBoolean(KEY_BLOCK_BOTTOM_BADGE, false) ||
-                featureBoolean(KEY_HIDE_TAB_FILE, false) ||
-                featureBoolean(KEY_HIDE_TAB_SHARE, false) ||
-                featureBoolean(KEY_HIDE_TAB_VIP, false) ||
-                featureBoolean(KEY_HIDE_TAB_AIGC, false) ||
-                featureBoolean(KEY_HIDE_TAB_HOME, false) ||
-                featureBoolean(KEY_HIDE_TAB_MINE, false)
-        val hasPerformanceOptionEnabled =
-            featureBoolean(KEY_DISABLE_GARBAGE_CLEAN_SERVICE_REGISTER, false) ||
-                featureBoolean(KEY_DISABLE_DATAPACK_SOCKET_REGISTER, false) ||
-                featureBoolean(KEY_DISABLE_AIGC_BACKGROUND_COMPONENT, false) ||
-                featureBoolean(KEY_DISABLE_DYNAMIC_PLUGIN_AUTO_DOWNLOAD, false) ||
-                featureBoolean(KEY_DISABLE_OEM_PUSH_SERVICE, false) ||
-                featureBoolean(KEY_DISABLE_VIDEO_AD_PRELOAD, false) ||
-                featureBoolean(KEY_DISABLE_AD_SDK_INIT, false) ||
-                featureBoolean(KEY_DISABLE_SWAN_PRELOAD, false) ||
-                featureBoolean(KEY_DISABLE_THUMBNAIL_OPERATOR_SERVICE, false) ||
-                featureBoolean(KEY_DISABLE_INCENTIVE_BUSINESS_SERVICE, false) ||
-                featureBoolean(KEY_DISABLE_MEDIA_BROWSER_SERVICE_AUTOSTART, false) ||
-                featureBoolean(KEY_DISABLE_ICON_RESOURCE_DOWNLOAD, false) ||
-                featureBoolean(KEY_DISABLE_B2F_GUIDANCE_PREFETCH, false) ||
-                featureBoolean(KEY_BLOCK_INTL_OFFLINE_PACKAGE_INIT, false) ||
-                featureBoolean(KEY_DELAY_INTL_FEED_PRELOAD, false) ||
-                featureBoolean(KEY_DELAY_INTL_TASK_SCORE_REFRESH, false) ||
-                featureBoolean(KEY_BLOCK_INTL_STORY_DOUYIN_INIT, false) ||
-                featureBoolean(KEY_DELAY_INTL_NON_CORE_DIFF_SOCKET, false) ||
-                featureBoolean(KEY_DELAY_INTL_FLOAT_VIEW_STARTUP, false) ||
-                featureBoolean(KEY_BLOCK_INTL_AUDIO_CIRCLE_STARTUP_SHOW, false) ||
-                featureBoolean(KEY_BLOCK_INTL_AIGC_WIDGET_BACKGROUND, false) ||
-                featureBoolean(KEY_BLOCK_INTL_ALBUM_AI_INIT, false)
-        val followSystemNightModeEnabled =
-            featureBoolean(KEY_FOLLOW_SYSTEM_NIGHT_MODE, false)
-
-        return SettingsSnapshot(
-            isDetailedLoggingEnabled = p.getBoolean(KEY_ENABLE_DETAILED_LOGGING, false),
-            isDexKitSupported = doesCurrentHostSupportDexKit(),
-            isSplashInterstitialBlockEnabled = featureBoolean(KEY_BLOCK_SPLASH_INTERSTITIAL, false),
-            isHotStartSplashRemoveEnabled = featureBoolean(KEY_REMOVE_HOT_START_SPLASH, false),
-            isPopupBlockEnabled = popupBlockEnabled,
-            blockedMarketingPopups = if (popupBlockEnabled) selectedMarketingPopups.toSet() else emptySet(),
-            isInAppDialogBlocked = popupBoolean(KEY_BLOCK_IN_APP_DIALOG),
-            isUpdateDialogBlocked = popupBoolean(KEY_BLOCK_UPDATE_DIALOG),
-            isFullScreenBackupBlocked = popupBoolean(KEY_BLOCK_FULL_SCREEN_BACKUP),
-            isSharePushGuideBlocked = popupBoolean(KEY_BLOCK_SHARE_PUSH_GUIDE),
-            isAppStoreReviewBlocked = popupBoolean(KEY_BLOCK_APP_STORE_REVIEW),
-            isNonWifiDownloadDialogBlocked = popupBoolean(KEY_BLOCK_NON_WIFI_DOWNLOAD_DIALOG),
-            isNotificationPromptBlocked = popupBoolean(KEY_BLOCK_NOTIFICATION_PROMPT),
-            isBottomAiReplaced = featureBoolean(KEY_REPLACE_BOTTOM_AI, false),
-            isHomeCustomizeEnabled = featureBoolean(KEY_HOME_CUSTOMIZE, hasHomeCustomizeOptionEnabled),
-            isHomeTopPromotionHidden = featureBoolean(KEY_HIDE_HOME_TOP_PROMOTION, readHomeTopPromotionHidden(p)),
-            isHomeSearchPlaceholderHidden = featureBoolean(KEY_HIDE_HOME_SEARCH_PLACEHOLDER, false),
-            isHomeSearchAigcIconHidden = featureBoolean(KEY_HIDE_HOME_SEARCH_AIGC_ICON, false),
-            isHomeToolbarHidden = featureBoolean(KEY_HIDE_HOME_TOOLBAR, false),
-            isHomeTopBarLockEnabled = featureBoolean(KEY_HOME_TOP_BAR_LOCK_ENABLED, false),
-            homeTopBarLockMode = normalizeHomeTopBarLockMode(
-                if (isFeatureAvailable(KEY_HOME_TOP_BAR_LOCK_MODE)) {
-                    p.getString(KEY_HOME_TOP_BAR_LOCK_MODE, HOME_TOP_BAR_LOCK_MODE_COMPACT)
-                } else {
-                    HOME_TOP_BAR_LOCK_MODE_COMPACT
-                },
-            ),
-            isHomeRecommendSectionHidden = featureBoolean(KEY_HIDE_HOME_RECOMMEND_SECTION, false),
-            isHomeMemoriesSectionHidden = featureBoolean(KEY_HIDE_HOME_MEMORIES_SECTION, false),
-            isHomeSaveSectionHidden = featureBoolean(KEY_HIDE_HOME_SAVE_SECTION, false),
-            isHomeRecentSectionHidden = featureBoolean(KEY_HIDE_HOME_RECENT_SECTION, false),
-            isHomeRecentSaveCardHidden = featureBoolean(KEY_HIDE_HOME_RECENT_SAVE_CARD, false),
-            isHomeInspirationSectionHidden = featureBoolean(KEY_HIDE_HOME_INSPIRATION_SECTION, false),
-            isHomePullUpKukuaiDisabled = featureBoolean(KEY_DISABLE_HOME_PULL_UP_KUKUAI, false),
-            isHomePullDownRefreshDisabled = featureBoolean(KEY_DISABLE_HOME_PULL_DOWN_REFRESH, false),
-            isHomeRecentItemLimitEnabled = homeRecentItemLimitEnabled,
-            homeRecentItemLimit = homeRecentItemLimit,
-            isHomeSaveVerticalLayoutEnabled = featureBoolean(KEY_HOME_SAVE_VERTICAL_LAYOUT, false),
-            isHomeSaveItemLimitEnabled = homeSaveItemLimitEnabled,
-            homeSaveItemLimit = homeSaveItemLimit,
-            isHomeLinkItemLimitEnabled = homeLinkItemLimitEnabled,
-            homeLinkItemLimit = homeLinkItemLimit,
-            isFilePageCustomizeEnabled = featureBoolean(KEY_FILE_PAGE_CUSTOMIZE, hasFilePageOptionEnabled),
-            isFilePageBottomSafetyTipHidden = featureBoolean(KEY_HIDE_FILE_PAGE_BOTTOM_SAFETY_TIP, false),
-            isDownloadPageCustomizeEnabled = featureBoolean(KEY_DOWNLOAD_PAGE_CUSTOMIZE, hasDownloadPageOptionEnabled),
-            isDownloadPageGameGuideHidden = featureBoolean(KEY_HIDE_DOWNLOAD_PAGE_GAME_GUIDE, false),
-            isDownloadPagePromotionAdHidden = featureBoolean(KEY_HIDE_DOWNLOAD_PAGE_PROMOTION_AD, false),
-            isDownloadPageMemberPromotionHidden = featureBoolean(KEY_HIDE_DOWNLOAD_PAGE_MEMBER_PROMOTION, false),
-            isSearchPageCustomizeEnabled = featureBoolean(KEY_SEARCH_PAGE_CUSTOMIZE, hasSearchPageOptionEnabled),
-            isSearchPageAiEntryHidden = featureBoolean(KEY_HIDE_SEARCH_PAGE_AI_ENTRY, false),
-            isSearchPagePlaceholderHidden = featureBoolean(KEY_HIDE_SEARCH_PAGE_PLACEHOLDER, false),
-            isSearchPageHistoryHidden = featureBoolean(KEY_HIDE_SEARCH_PAGE_HISTORY, false),
-            isSearchPageRecommendHidden = featureBoolean(KEY_HIDE_SEARCH_PAGE_RECOMMEND, false),
-            isIntlSearchPageSvipBannerHidden = featureBoolean(KEY_HIDE_INTL_SEARCH_PAGE_SVIP_BANNER, false),
-            isSearchPageVoiceSearchHidden = featureBoolean(KEY_HIDE_SEARCH_PAGE_VOICE_SEARCH, false),
-            isStorageRedirectEnabled = featureBoolean(KEY_STORAGE_REDIRECT_ENABLED, false),
-            isStorageDownloadRedirectEnabled = featureBoolean(KEY_STORAGE_DOWNLOAD_REDIRECT_ENABLED, false),
-            storageDownloadTreeUri = p.getString(KEY_STORAGE_DOWNLOAD_TREE_URI, null),
-            isStorageRemoveOuterPathEnabled = featureBoolean(KEY_STORAGE_REMOVE_OUTER_PATH, false),
-            isStorageRootGuardEnabled = featureBoolean(KEY_STORAGE_ROOT_GUARD_ENABLED, false),
-            isStorageWechatBackupRedirectEnabled = featureBoolean(KEY_STORAGE_WECHAT_BACKUP_REDIRECT_ENABLED, false),
-            isStorageReaderSdkRedirectEnabled = featureBoolean(KEY_STORAGE_READER_SDK_REDIRECT_ENABLED, false),
-            isTransferSvipCardBlocked = featureBoolean(KEY_BLOCK_TRANSFER_SVIP_CARD, false),
-            isMyPageCustomizeEnabled = featureBoolean(KEY_MY_PAGE_CUSTOMIZE, hasMyPageOptionEnabled),
-            isMyPageContentAutoFollowMemberCardEnabled = myPageContentAutoFollowMemberCard,
-            isMyPageContentManualOffsetEnabled = myPageContentManualOffset,
-            myPageContentOffsetYDp = if (isFeatureAvailable(KEY_MY_PAGE_CONTENT_OFFSET_Y_DP)) {
-                p.getInt(KEY_MY_PAGE_CONTENT_OFFSET_Y_DP, 0).coerceIn(-160, 160)
-            } else {
-                0
-            },
-            isGameCenterRemoved = featureBoolean(KEY_REMOVE_GAME_CENTER, false),
-            isAboutMeBannerRemoved = featureBoolean(KEY_REMOVE_ABOUT_ME_BANNER, false),
-            isMyServiceRemoved = featureBoolean(KEY_REMOVE_MY_SERVICE, false),
-            isAboutMeCoinCenterBubbleHidden = featureBoolean(KEY_HIDE_ABOUT_ME_COIN_CENTER_BUBBLE, false),
-            isAboutMeSignInDotHidden = featureBoolean(KEY_HIDE_ABOUT_ME_SIGN_IN_DOT, false),
-            isAboutMeManageSpaceTextHidden = featureBoolean(KEY_HIDE_ABOUT_ME_MANAGE_SPACE_TEXT, false),
-            isAboutMeRewardTextHidden = featureBoolean(KEY_HIDE_ABOUT_ME_REWARD_TEXT, false),
-            isAboutMeAccountExitTextHidden = featureBoolean(KEY_HIDE_ABOUT_ME_ACCOUNT_EXIT_TEXT, false),
-            isAboutMeStarSkinTextHidden = featureBoolean(KEY_HIDE_ABOUT_ME_STAR_SKIN_TEXT, false),
-            isHomeFabRemoved = popupBoolean(KEY_REMOVE_HOME_FAB),
-            isRenewButtonHidden = featureBoolean(KEY_HIDE_RENEW_BUTTON, false),
-            isBottomBarBadgeBlocked = featureBoolean(KEY_BLOCK_BOTTOM_BADGE, false),
-            isAlbumBackupBarBlocked = featureBoolean(KEY_BLOCK_ALBUM_BACKUP_BAR, false),
-            isAboutMeAiCoinAssetHidden = featureBoolean(KEY_HIDE_ABOUT_ME_AI_COIN_ASSET, false),
-            isMemberCardCustomizeEnabled = featureBoolean(KEY_MEMBER_CARD_CUSTOMIZE, hasMemberCardOptionEnabled),
-            isMemberCardBackgroundReplaced = memberCardBackgroundReplaced,
-            memberCardBackgroundUri = memberCardBackgroundUri,
-            memberCardBackgroundBlurRadius = if (isFeatureAvailable(KEY_MEMBER_CARD_BACKGROUND_BLUR_RADIUS)) {
-                p.getInt(KEY_MEMBER_CARD_BACKGROUND_BLUR_RADIUS, 0)
-            } else {
-                0
-            },
-            memberCardBackgroundDimLightPercent = memberCardBackgroundDimLightPercent,
-            memberCardBackgroundDimDarkPercent = memberCardBackgroundDimDarkPercent,
-            memberCardBackgroundScalePercent = p.getInt(KEY_MEMBER_CARD_BACKGROUND_SCALE_PERCENT, 100)
-                .coerceIn(100, 300),
-            memberCardBackgroundRotationDegrees = p.getInt(KEY_MEMBER_CARD_BACKGROUND_ROTATION_DEGREES, 0)
-                .floorMod360(),
-            memberCardBackgroundMirror = p.getBoolean(KEY_MEMBER_CARD_BACKGROUND_MIRROR, false),
-            memberCardBackgroundOffsetXPermille = p.getInt(KEY_MEMBER_CARD_BACKGROUND_OFFSET_X_PERMILLE, 0)
-                .coerceIn(-1000, 1000),
-            memberCardBackgroundOffsetYPermille = p.getInt(KEY_MEMBER_CARD_BACKGROUND_OFFSET_Y_PERMILLE, 0)
-                .coerceIn(-1000, 1000),
-            isMemberCardSizeAdjusted = featureBoolean(KEY_MEMBER_CARD_SIZE_ADJUST, false),
-            memberCardWidthDp = if (isFeatureAvailable(KEY_MEMBER_CARD_SIZE_WIDTH_DP)) {
-                p.getInt(KEY_MEMBER_CARD_SIZE_WIDTH_DP, 0)
-            } else {
-                0
-            },
-            memberCardHeightDp = if (isFeatureAvailable(KEY_MEMBER_CARD_SIZE_HEIGHT_DP)) {
-                p.getInt(KEY_MEMBER_CARD_SIZE_HEIGHT_DP, 0).coerceIn(0, 560)
-            } else {
-                0
-            },
-            isMemberCardOperationHidden = featureBoolean(KEY_HIDE_MEMBER_CARD_OPERATION, false),
-            isMemberCardBenefitHidden = featureBoolean(KEY_HIDE_MEMBER_CARD_BENEFIT, false),
-            isMemberCardFirstBenefitHidden = featureBoolean(KEY_HIDE_MEMBER_CARD_FIRST_BENEFIT, false),
-            isMemberCardSecondBenefitHidden = featureBoolean(KEY_HIDE_MEMBER_CARD_SECOND_BENEFIT, false),
-            isMemberCardThirdBenefitHidden = featureBoolean(KEY_HIDE_MEMBER_CARD_THIRD_BENEFIT, false),
-            isMemberCardBenefitBarHidden = featureBoolean(KEY_HIDE_MEMBER_CARD_BENEFIT_BAR, false),
-            isMemberCardSvipLevelHidden = featureBoolean(KEY_HIDE_MEMBER_CARD_SVIP_LEVEL, false),
-            isMemberCardSvipStatusHidden = featureBoolean(KEY_HIDE_MEMBER_CARD_SVIP_STATUS, false),
-            isMemberCardRenewButtonHidden = featureBoolean(KEY_HIDE_MEMBER_CARD_RENEW_BUTTON, false),
-            isIntlMemberCardSvipLevelHidden = featureBoolean(KEY_HIDE_INTL_MEMBER_CARD_SVIP_LEVEL, false),
-            isIntlMemberCardUpgradeButtonHidden = featureBoolean(
-                KEY_HIDE_INTL_MEMBER_CARD_UPGRADE_BUTTON,
-                false,
-            ),
-            isMemberCardClickRemoved = memberCardClickRemoved,
-            isMemberCardBackgroundViewedOnClick = memberCardBackgroundViewedOnClick,
-            isFollowSystemNightModeEnabled = followSystemNightModeEnabled,
-            isAdaptiveStartupSplashEnabled = featureBoolean(KEY_ADAPTIVE_STARTUP_SPLASH),
-            isDefaultStartupTabEnabled = featureBoolean(KEY_DEFAULT_STARTUP_TAB_ENABLED),
-            defaultStartupTab = if (isFeatureAvailable(KEY_DEFAULT_STARTUP_TAB)) {
-                p.getString(KEY_DEFAULT_STARTUP_TAB, null)
-            } else null,
-            isDownloadOpenWithEnabled = featureBoolean(KEY_DOWNLOAD_OPEN_WITH),
-            isAutoDailySignInEnabled = featureBoolean(KEY_AUTO_DAILY_SIGN_IN, false),
-            isVideoSpeedUnlockEnabled = featureBoolean(KEY_UNLOCK_VIDEO_SPEED, false),
-            isVideoQualityUnlockEnabled = featureBoolean(KEY_UNLOCK_VIDEO_QUALITY, false),
-            isPerformanceOptimizeEnabled = featureBoolean(KEY_PERFORMANCE_OPTIMIZE, hasPerformanceOptionEnabled),
-            isIntlSplashStartupAccelerateEnabled = featureBoolean(
-                KEY_ACCELERATE_INTL_SPLASH_STARTUP,
-                false,
-            ),
-            isGarbageCleanServiceRegisterDisabled = featureBoolean(
-                KEY_DISABLE_GARBAGE_CLEAN_SERVICE_REGISTER,
-                false,
-            ),
-            isDatapackSocketRegisterDisabled = featureBoolean(
-                KEY_DISABLE_DATAPACK_SOCKET_REGISTER,
-                false,
-            ),
-            isAigcBackgroundComponentDisabled = featureBoolean(
-                KEY_DISABLE_AIGC_BACKGROUND_COMPONENT,
-                false,
-            ),
-            isDynamicPluginAutoDownloadDisabled = featureBoolean(
-                KEY_DISABLE_DYNAMIC_PLUGIN_AUTO_DOWNLOAD,
-                false,
-            ),
-            isOemPushServiceDisabled = featureBoolean(
-                KEY_DISABLE_OEM_PUSH_SERVICE,
-                false,
-            ),
-            isVideoAdPreloadDisabled = featureBoolean(
-                KEY_DISABLE_VIDEO_AD_PRELOAD,
-                false,
-            ),
-            isAdSdkInitDisabled = featureBoolean(
-                KEY_DISABLE_AD_SDK_INIT,
-                false,
-            ),
-            isSwanPreloadDisabled = featureBoolean(
-                KEY_DISABLE_SWAN_PRELOAD,
-                false,
-            ),
-            isThumbnailOperatorServiceDisabled = featureBoolean(
-                KEY_DISABLE_THUMBNAIL_OPERATOR_SERVICE,
-                false,
-            ),
-            isIncentiveBusinessServiceDisabled = featureBoolean(
-                KEY_DISABLE_INCENTIVE_BUSINESS_SERVICE,
-                false,
-            ),
-            isMediaBrowserServiceAutostartDisabled = featureBoolean(
-                KEY_DISABLE_MEDIA_BROWSER_SERVICE_AUTOSTART,
-                false,
-            ),
-            isIconResourceDownloadDisabled = featureBoolean(
-                KEY_DISABLE_ICON_RESOURCE_DOWNLOAD,
-                false,
-            ),
-            isB2fGuidancePrefetchDisabled = featureBoolean(
-                KEY_DISABLE_B2F_GUIDANCE_PREFETCH,
-                false,
-            ),
-            isIntlOfflinePackageInitBlocked = featureBoolean(
-                KEY_BLOCK_INTL_OFFLINE_PACKAGE_INIT,
-                false,
-            ),
-            isIntlFeedPreloadDelayed = featureBoolean(
-                KEY_DELAY_INTL_FEED_PRELOAD,
-                false,
-            ),
-            isIntlTaskScoreRefreshDelayed = featureBoolean(
-                KEY_DELAY_INTL_TASK_SCORE_REFRESH,
-                false,
-            ),
-            isIntlStoryDouyinInitBlocked = featureBoolean(
-                KEY_BLOCK_INTL_STORY_DOUYIN_INIT,
-                false,
-            ),
-            isIntlNonCoreDiffSocketDelayed = featureBoolean(
-                KEY_DELAY_INTL_NON_CORE_DIFF_SOCKET,
-                false,
-            ),
-            isIntlFloatViewStartupDelayed = featureBoolean(
-                KEY_DELAY_INTL_FLOAT_VIEW_STARTUP,
-                false,
-            ),
-            isIntlAudioCircleStartupShowBlocked = featureBoolean(
-                KEY_BLOCK_INTL_AUDIO_CIRCLE_STARTUP_SHOW,
-                false,
-            ),
-            isIntlAigcWidgetBackgroundBlocked = featureBoolean(
-                KEY_BLOCK_INTL_AIGC_WIDGET_BACKGROUND,
-                false,
-            ),
-            isIntlAlbumAiInitBlocked = featureBoolean(
-                KEY_BLOCK_INTL_ALBUM_AI_INIT,
-                false,
-            ),
-            isBottomBarCustomEnabled = featureBoolean(KEY_CUSTOM_BOTTOM_BAR, hasBottomBarOptionEnabled),
-            isBottomBarTabFileHidden = featureBoolean(KEY_HIDE_TAB_FILE, false),
-            isBottomBarTabShareHidden = featureBoolean(KEY_HIDE_TAB_SHARE, false),
-            isBottomBarTabVipHidden = featureBoolean(KEY_HIDE_TAB_VIP, false),
-            isBottomBarTabAigcHidden = featureBoolean(KEY_HIDE_TAB_AIGC, false),
-            isBottomBarTabHomeHidden = featureBoolean(KEY_HIDE_TAB_HOME, false),
-            isBottomBarTabMineHidden = featureBoolean(KEY_HIDE_TAB_MINE, false),
-            areRestrictedFeaturesUnlocked = p.getBoolean(KEY_RESTRICTED_FEATURES_UNLOCKED, false),
-        )
-    }
-
     private fun doesCurrentHostSupportDexKit(): Boolean {
         val packageName = appContext?.packageName ?: XposedCompat.currentPackageName() ?: return false
         return ConfigHostRuntime.supportsDexKit(packageName)
-    }
-
-    private fun Int.floorMod360(): Int {
-        return ((this % 360) + 360) % 360
     }
 
     fun isFeatureAvailable(featureKey: String): Boolean {
@@ -1012,29 +565,6 @@ object ConfigManager {
     val isBottomBarTabHomeHidden: Boolean get() = settingsSnapshot.isBottomBarTabHomeHidden
     val isBottomBarTabMineHidden: Boolean get() = settingsSnapshot.isBottomBarTabMineHidden
 
-    data class BottomBarTabSelection(
-        val hideFile: Boolean = false,
-        val hideShare: Boolean = false,
-        val hideVip: Boolean = false,
-        val hideAigc: Boolean = false,
-        val hideHome: Boolean = false,
-        val hideMine: Boolean = false,
-    ) {
-        /** 计算可见标签数量，至少保留一个。 */
-        val visibleCount: Int get() = 6 - listOf(hideFile, hideShare, hideVip, hideAigc, hideHome, hideMine).count { it }
-
-        fun hasVisibleTab(): Boolean = visibleCount >= 1
-    }
-
-    fun normalizeBottomBarSelection(selection: BottomBarTabSelection): BottomBarTabSelection {
-        if (selection.hasVisibleTab()) return selection
-        // 全部隐藏时保留首页。
-        return BottomBarTabSelection(
-            hideFile = true, hideShare = true, hideVip = true, hideAigc = true,
-            hideHome = false, hideMine = true,
-        )
-    }
-
     fun isDisclaimerAccepted(context: Context): Boolean {
         return getPrefs(context).getBoolean(KEY_DISCLAIMER_ACCEPTED, false)
     }
@@ -1057,7 +587,7 @@ object ConfigManager {
         val p = getPrefs(context)
         val success = p.edit()
             .clear()
-            .putInt(KEY_USER_SETTINGS_VERSION_CODE, BuildConfig.VERSION_CODE)
+            .putInt(UserSettingsMigration.VERSION_KEY, UserSettingsMigration.VERSION)
             .commit()
         if (success) {
             val snapshot = refreshUserSettingsSnapshot(p)

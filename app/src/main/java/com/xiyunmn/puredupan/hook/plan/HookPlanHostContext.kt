@@ -1,7 +1,7 @@
 package com.xiyunmn.puredupan.hook.plan
 
 import com.xiyunmn.puredupan.hook.host.HomeUiMode
-import com.xiyunmn.puredupan.hook.host.HomeUiModeRuntime
+import com.xiyunmn.puredupan.hook.host.HomeFeaturePolicy
 import com.xiyunmn.puredupan.hook.host.HostProfile
 
 internal data class HookPlanHostContext(
@@ -18,7 +18,7 @@ internal data class HookPlanHostContext(
 
     fun isFeatureAvailable(featureKey: String): Boolean {
         return featureKey in availableFeatureKeys &&
-            HomeUiModeRuntime.isFeatureAllowedForMode(featureKey, homeUiMode)
+            HomeFeaturePolicy.isAllowed(featureKey, homeUiMode)
     }
 
     companion object {

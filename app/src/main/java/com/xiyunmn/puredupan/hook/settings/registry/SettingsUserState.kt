@@ -6,11 +6,10 @@ import com.xiyunmn.puredupan.hook.config.ConfigManager
 import com.xiyunmn.puredupan.hook.config.StartupTabCache
 import com.xiyunmn.puredupan.hook.config.model.StartupTab
 import com.xiyunmn.puredupan.hook.config.model.FeatureAvailabilityStatus
-import com.xiyunmn.puredupan.hook.config.model.MarketingPopup
 
 internal object SettingsUserState {
     fun popupBoolean(prefs: SharedPreferences, key: String): Boolean =
-        MarketingPopup.savedValue(key, prefs::contains) { prefs.getBoolean(it, false) }
+        prefs.getBoolean(key, false)
 
     const val KEY_ENABLE_DETAILED_LOGGING = ConfigManager.KEY_ENABLE_DETAILED_LOGGING
     const val KEY_DEXKIT_STATUS = ConfigManager.KEY_DEXKIT_STATUS
@@ -295,12 +294,8 @@ internal object SettingsUserState {
     }
 
     fun readHomeLinkItemLimit(prefs: SharedPreferences): Int {
-        val raw = if (prefs.contains(KEY_HOME_LINK_ITEM_LIMIT)) {
-            prefs.getInt(KEY_HOME_LINK_ITEM_LIMIT, HOME_LINK_ITEM_LIMIT_DEFAULT)
-        } else {
-            prefs.getInt(KEY_HOME_SAVE_ITEM_LIMIT, HOME_LINK_ITEM_LIMIT_DEFAULT)
-        }
-        return raw.coerceIn(HOME_LINK_ITEM_LIMIT_MIN, HOME_LINK_ITEM_LIMIT_MAX)
+        return prefs.getInt(KEY_HOME_LINK_ITEM_LIMIT, HOME_LINK_ITEM_LIMIT_DEFAULT)
+            .coerceIn(HOME_LINK_ITEM_LIMIT_MIN, HOME_LINK_ITEM_LIMIT_MAX)
     }
 
     fun normalizeBottomBarSelection(selection: BottomBarTabSelection): BottomBarTabSelection {

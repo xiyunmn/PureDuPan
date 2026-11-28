@@ -65,12 +65,10 @@ internal object HomeSavedHistoryCache {
     fun readSubscriptionsMemory(uid: String, itemClass: Class<*>): List<Any>? =
         synchronized(memoryCache) { memoryCache[memoryKey(LINK_KEY, uid, itemClass)] }
 
-    fun read(uid: String, itemClass: Class<*>): List<Any>? =
-        readMemory(uid, itemClass) ?: readFromDisk(SAVE_KEY, uid, itemClass, validateSavedIdentity = true)
-
     fun readAsync(uid: String, itemClass: Class<*>, onLoaded: (List<Any>?) -> Unit) {
-        readMemory(uid, itemClass)?.let {
-            onLoaded(it)
+        if (ModuleLifetime.isRetiring) return
+        readMemory(uid, itemClass)?.let { cached ->
+            dispatchMainIfActive { onLoaded(cached) }
             return
         }
         submitBackground {
@@ -80,8 +78,9 @@ internal object HomeSavedHistoryCache {
     }
 
     fun readSubscriptionsAsync(uid: String, itemClass: Class<*>, onLoaded: (List<Any>?) -> Unit) {
-        readSubscriptionsMemory(uid, itemClass)?.let {
-            onLoaded(it)
+        if (ModuleLifetime.isRetiring) return
+        readSubscriptionsMemory(uid, itemClass)?.let { cached ->
+            dispatchMainIfActive { onLoaded(cached) }
             return
         }
         submitBackground {
@@ -96,6 +95,14 @@ internal object HomeSavedHistoryCache {
 
     fun writeSubscriptions(uid: String, itemClass: Class<*>, items: List<Any>) {
         writeSnapshot(LINK_KEY, uid, itemClass, items)
+    }
+
+    fun clear(uid: String, itemClass: Class<*>) {
+        clearSnapshot(SAVE_KEY, uid, itemClass)
+    }
+
+    fun clearSubscriptions(uid: String, itemClass: Class<*>) {
+        clearSnapshot(LINK_KEY, uid, itemClass)
     }
 
     fun extend(nativeItems: List<Any>, snapshot: List<Any>, limit: Int): List<Any>? =
@@ -158,6 +165,33 @@ internal object HomeSavedHistoryCache {
                     .toString()
                 if (raw.length <= MAX_JSON_CHARS) prefs.edit().putString(prefKey, raw).apply()
             }
+        }
+    }
+
+    private fun clearSnapshot(prefKey: String, uid: String, itemClass: Class<*>) {
+        synchronized(memoryCache) { memoryCache.remove(memoryKey(prefKey, uid, itemClass)) }
+        val context = HookSettings.appContext() ?: return
+        val prefs = HookSettings.getModuleStatePrefs(context)
+        val expectedOwner = ownerKey(uid)
+        submitBackground {
+            runCatching {
+                val raw = prefs.getString(prefKey, null) ?: return@runCatching
+                val snapshot = JSONObject(raw)
+                if (snapshot.optString("owner") == expectedOwner &&
+                    snapshot.optString("itemClass") == itemClass.name
+                ) {
+                    prefs.edit().remove(prefKey).apply()
+                }
+            }
+        }
+    }
+
+    private fun dispatchMainIfActive(block: () -> Unit) {
+        if (ModuleLifetime.isRetiring) return
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            block()
+        } else {
+            postMainIfActive(block)
         }
     }
 

@@ -4,7 +4,7 @@ import com.xiyunmn.puredupan.hook.config.model.FeatureAvailabilityState
 import com.xiyunmn.puredupan.hook.config.model.FeatureAvailabilityStatus
 import com.xiyunmn.puredupan.hook.host.HostRegistry
 import com.xiyunmn.puredupan.hook.host.HomeUiMode
-import com.xiyunmn.puredupan.hook.host.HomeUiModeRuntime
+import com.xiyunmn.puredupan.hook.host.HomeFeaturePolicy
 
 internal object HostFeatureAvailabilityRegistry {
     private val fullStatus = FeatureAvailabilityStatus(
@@ -27,7 +27,7 @@ internal object HostFeatureAvailabilityRegistry {
         return HostRegistry.supportedFeatureKeys.associateWith { featureKey ->
             val allowedByHost = featureKey in availableKeys
             val allowedByHomeUi = homeUiMode == null ||
-                HomeUiModeRuntime.isFeatureAllowedForMode(featureKey, homeUiMode)
+                HomeFeaturePolicy.isAllowed(featureKey, homeUiMode)
             if (allowedByHost && allowedByHomeUi) fullStatus else disabledStatus
         }
     }

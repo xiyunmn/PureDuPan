@@ -151,7 +151,7 @@ internal object PageCustomizeSettingsItemsBuilder {
         // 单独编辑时保留总开关状态，全部子项启用时同步开启总开关。
         val enabled = enableMaster || prefs.getBoolean(
             SettingsUserState.KEY_POPUP_BLOCK,
-            hasEnabledPopupBlockOption(isFeatureVisible) { key -> SettingsUserState.popupBoolean(prefs, key) },
+            false,
         )
         editor.putBoolean(SettingsUserState.KEY_POPUP_BLOCK, enabled)
         PopupBlockSettingsRegistry.specs.filter { spec ->

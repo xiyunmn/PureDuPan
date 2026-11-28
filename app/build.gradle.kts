@@ -74,8 +74,6 @@ android {
         }
     }
 
-    val minSupportedUserSettingsVersionCode = 20
-
     defaultConfig {
         applicationId = "com.xiyunmn.puredupan.hook"
         minSdk = 26
@@ -86,11 +84,6 @@ android {
         versionCode = versionCodeForBuildType("release")
         versionName = ciVersionName ?: baseVersionName
         buildConfigField("boolean", "IS_CI_BUILD", (ciVersionName != null).toString())
-        buildConfigField(
-            "int",
-            "MIN_SUPPORTED_USER_SETTINGS_VERSION_CODE",
-            minSupportedUserSettingsVersionCode.toString()
-        )
     }
 
     androidResources {

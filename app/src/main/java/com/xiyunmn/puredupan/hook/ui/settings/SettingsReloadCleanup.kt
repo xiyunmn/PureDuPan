@@ -89,7 +89,7 @@ internal object SettingsReloadCleanup {
         if (ModuleLifetime.isRetiring) return
         fun targetView(target: Array<Any?>): View? {
             val view = (target.getOrNull(1) as? WeakReference<*>)?.get() as? View ?: return null
-            val activity = view.context as? android.app.Activity
+            val activity = findActivity(view.context)
             if (activity?.isFinishing == true || activity?.isDestroyed == true) return null
             return view
         }
@@ -123,5 +123,11 @@ internal object SettingsReloadCleanup {
             if (target.getOrNull(0) != "aboutme-position") continue
             targetView(target)?.let(AboutMeBottomContentPositionHook::rebindPosition)
         }
+    }
+
+    private tailrec fun findActivity(context: android.content.Context?): android.app.Activity? = when (context) {
+        is android.app.Activity -> context
+        is android.content.ContextWrapper -> findActivity(context.baseContext)
+        else -> null
     }
 }

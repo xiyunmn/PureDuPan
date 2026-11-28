@@ -4,6 +4,7 @@ import android.view.View
 import com.xiyunmn.puredupan.hook.config.runtime.HookSettings
 import com.xiyunmn.puredupan.hook.core.XposedCompat
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.runtime.BaiduFeatureRuntime
+import com.xiyunmn.puredupan.hook.runtime.ModuleLifetime
 import com.xiyunmn.puredupan.hook.symbols.baidu.shared.BaiduHomeCardHookPoints
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
@@ -11,6 +12,11 @@ import java.lang.reflect.Modifier
 /** 隐藏首页推荐板块，保留宿主初始化和推荐偏好。 */
 internal object HomeRecommendSectionHideHook {
     private val installedMethods = mutableSetOf<Method>()
+
+    @Synchronized
+    fun disposeForReload() {
+        installedMethods.clear()
+    }
 
     @Synchronized
     fun hook(cl: ClassLoader): Int {
@@ -40,6 +46,7 @@ internal object HomeRecommendSectionHideHook {
                 runCatching {
                     method.isAccessible = true
                     mod.hook(method).setId("HomeRecommendSectionHideHook:hook:method").intercept { chain ->
+                        if (ModuleLifetime.isRetiring) return@intercept chain.proceed()
                         val result = chain.proceed()
                         if (isEnabled()) {
                             runCatching {
@@ -73,6 +80,7 @@ internal object HomeRecommendSectionHideHook {
             if (method.returnType != Void.TYPE || Modifier.isStatic(method.modifiers)) return 0
             if (method in installedMethods) return 0
             mod.hook(method).setId("HomeRecommendSectionHideHook:hookExpiredFeedRefresh:method").intercept { chain ->
+                if (ModuleLifetime.isRetiring) return@intercept chain.proceed()
                 // 推荐隐藏时跳过三小时过期刷新，保留手动下拉入口。
                 if (isEnabled()) null else chain.proceed()
             }

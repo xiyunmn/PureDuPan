@@ -43,12 +43,4 @@ enum class MarketingPopup(val key: String) {
     TRANSFER_LIMIT(FeatureKeys.KEY_BLOCK_POPUP_TRANSFER_LIMIT),
     TRANSFER_SPACE(FeatureKeys.KEY_BLOCK_POPUP_TRANSFER_SPACE);
 
-    companion object {
-        fun savedValue(key: String, contains: (String) -> Boolean, read: (String) -> Boolean): Boolean {
-            if (key == COUPON_GIFT_V3.key && !contains(key)) {
-                return read(FeatureKeys.KEY_BLOCK_IN_APP_DIALOG)
-            }
-            return read(key)
-        }
-    }
 }

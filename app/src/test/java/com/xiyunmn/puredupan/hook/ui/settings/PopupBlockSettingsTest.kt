@@ -21,18 +21,14 @@ class PopupBlockSettingsTest {
     }
 
     @Test
-    fun firstSaveFreezesPreviousInferredMasterStateBeforeChangingChildren() {
+    fun savingChildrenKeepsEnabledMasterWhenLastChildIsDisabled() {
         val visibleKey = PopupBlockSettingsRegistry.specs.first().key
-        val legacy = TestPreferences(visibleKey to true)
+        val prefs = TestPreferences(FeatureKeys.KEY_POPUP_BLOCK to true, visibleKey to true)
         PageCustomizeSettingsItemsBuilder.putPopupBlockValues(
-            legacy.prefs, legacy.prefs.edit(), { it == visibleKey },
+            prefs.prefs, prefs.prefs.edit(), { it == visibleKey },
         ) { false }.apply()
-        assertEquals(true, legacy.values[FeatureKeys.KEY_POPUP_BLOCK])
-        val fresh = TestPreferences()
-        PageCustomizeSettingsItemsBuilder.putPopupBlockValues(
-            fresh.prefs, fresh.prefs.edit(), { it == visibleKey },
-        ) { true }.apply()
-        assertEquals(false, fresh.values[FeatureKeys.KEY_POPUP_BLOCK])
+        assertEquals(true, prefs.values[FeatureKeys.KEY_POPUP_BLOCK])
+        assertEquals(false, prefs.values[visibleKey])
     }
 
     private class TestPreferences(vararg entries: Pair<String, Boolean>) {

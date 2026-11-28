@@ -2,7 +2,6 @@ package com.xiyunmn.puredupan.hook.host
 
 import android.content.Context
 import android.os.Build
-import com.xiyunmn.puredupan.hook.config.model.FeatureKeys
 import com.xiyunmn.puredupan.hook.config.runtime.HookSettings
 import com.xiyunmn.puredupan.hook.core.XposedCompat
 import com.xiyunmn.puredupan.hook.symbols.baidu.shared.BaiduHome26HookPoints
@@ -21,25 +20,6 @@ internal object HomeUiModeRuntime {
         "com.netdisk.library.objectpersistence.PublicRepository"
     private const val HOME_AB_SNAPSHOT_KEY = "home_ab_snapshot_v1"
     private const val MODULE_STATE_MODE_KEY = "home_ui_mode_v1"
-
-    private val home26OnlyFeatureKeys = setOf(
-        FeatureKeys.KEY_HOME_TOP_BAR_LOCK_ENABLED,
-        FeatureKeys.KEY_HOME_TOP_BAR_LOCK_MODE,
-        FeatureKeys.KEY_HIDE_HOME_INSPIRATION_SECTION,
-        FeatureKeys.KEY_DISABLE_HOME_PULL_UP_KUKUAI,
-        FeatureKeys.KEY_DISABLE_HOME_PULL_DOWN_REFRESH,
-        FeatureKeys.KEY_HIDE_HOME_RECENT_SAVE_CARD,
-        FeatureKeys.KEY_HOME_SAVE_ITEM_LIMIT_ENABLED,
-        FeatureKeys.KEY_HOME_LINK_ITEM_LIMIT_ENABLED,
-    )
-
-    private val legacyHome25OnlyFeatureKeys = setOf(
-        FeatureKeys.KEY_HIDE_HOME_SEARCH_AIGC_ICON,
-        FeatureKeys.KEY_HIDE_HOME_RECOMMEND_SECTION,
-        FeatureKeys.KEY_HIDE_HOME_RECENT_SECTION,
-        FeatureKeys.KEY_HIDE_HOME_SAVE_SECTION,
-        FeatureKeys.KEY_HOME_SAVE_VERTICAL_LAYOUT,
-    )
 
     @Volatile
     private var cachedMode: HomeUiMode? = null
@@ -97,11 +77,6 @@ internal object HomeUiModeRuntime {
 
     fun isHome26(context: Context? = null, classLoader: ClassLoader? = null): Boolean =
         currentMode(context, classLoader) == HomeUiMode.HOME26
-
-    fun isFeatureAllowedForMode(featureKey: String, mode: HomeUiMode): Boolean = when (mode) {
-        HomeUiMode.HOME26 -> featureKey !in legacyHome25OnlyFeatureKeys
-        HomeUiMode.LEGACY_HOME25 -> featureKey !in home26OnlyFeatureKeys
-    }
 
     fun disposeForReload() {
         cachedMode = null

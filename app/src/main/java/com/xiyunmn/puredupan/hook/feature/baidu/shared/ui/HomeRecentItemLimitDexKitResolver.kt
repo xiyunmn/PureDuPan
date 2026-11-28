@@ -97,7 +97,7 @@ internal object HomeRecentItemLimitDexKitResolver {
             ResolvedMethods(source, cacheWriter, stateWriter)
         }
         if (BaiduFeatureRuntime.isCurrentIntlHost()) return methods
-        val owners = BaiduHomeCardHookPoints.RECENT_CARD_VIEW_MODELS
+        val owners = recentViewModelClassNames()
             .mapNotNull { XposedCompat.findClassOrNull(it, cl) }.toSet()
         return methods.takeIf { resolved ->
             resolved.mapTo(mutableSetOf()) { it.source.declaringClass } == owners
@@ -116,7 +116,7 @@ internal object HomeRecentItemLimitDexKitResolver {
         val refs = DexKitCompat.withBridge(TAG, resolverId = STATUS_CACHE_ID, cl = cl) {
             bridge ->
             bridge.setThreadNum(1)
-            val sources = BaiduHomeCardHookPoints.RECENT_CARD_VIEW_MODELS
+            val sources = recentViewModelClassNames()
                 .distinct()
                 .flatMap { className ->
                     bridge.findMethod(
@@ -196,7 +196,7 @@ internal object HomeRecentItemLimitDexKitResolver {
         cl: ClassLoader,
         requireComplete: Boolean = false,
     ): List<ResolvedMethods> {
-        val classNames = BaiduHomeCardHookPoints.RECENT_CARD_VIEW_MODELS
+        val classNames = recentViewModelClassNames()
             .distinct()
         return classNames.mapNotNull { className ->
             val clazz = XposedCompat.findClassOrNull(className, cl) ?: return@mapNotNull null
@@ -251,4 +251,8 @@ internal object HomeRecentItemLimitDexKitResolver {
         return DexKitCompat.MethodRef(declaringClass.name, name)
     }
 
+    private fun recentViewModelClassNames(): List<String> {
+        return BaiduFeatureRuntime.currentHomeCustomizeHookPoints().recentCardViewModelClassNames
+            .ifEmpty { BaiduHomeCardHookPoints.RECENT_CARD_VIEW_MODELS }
+    }
 }

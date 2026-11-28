@@ -8,51 +8,62 @@ import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.ViewTreeObserver
 import android.widget.ImageView
-import com.xiyunmn.puredupan.hook.core.XposedCompat
 import com.xiyunmn.puredupan.hook.config.SettingsSnapshot
+import com.xiyunmn.puredupan.hook.config.runtime.HookSettings
+import com.xiyunmn.puredupan.hook.core.XposedCompat
+import com.xiyunmn.puredupan.hook.runtime.ModuleLifetime
 import com.xiyunmn.puredupan.hook.ui.HostThemeChangeDispatcher
 import com.xiyunmn.puredupan.hook.ui.UiStyle
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
-/** 布局完成后、绘制前合并会员卡背景更新。 */
+/** 布局完成后、绘制前合并会员卡背景更新并统一应用暗化滤镜（单向驱动渲染器，无循环依赖）。 */
 internal object MemberCardBackgroundLayout {
     // 映射值也使用弱引用，避免待执行观察者持有整棵视图树。
     private val bindings = WeakHashMap<ImageView, WeakReference<Binding>>()
 
-    fun apply(view: ImageView, role: String, render: (ImageView) -> Unit) {
-        if (com.xiyunmn.puredupan.hook.runtime.ModuleLifetime.isRetiring) return
-        val binding = bindings[view]?.get() ?: Binding(view, role).also {
-            bindings[view] = WeakReference(it)
-            view.addOnLayoutChangeListener(it)
-            view.addOnAttachStateChangeListener(it)
+    fun apply(view: ImageView, role: String, render: (ImageView, SettingsSnapshot) -> Unit) {
+        if (ModuleLifetime.isRetiring) return
+        val binding = synchronized(bindings) {
+            bindings[view]?.get() ?: Binding(view, role).also {
+                bindings[view] = WeakReference(it)
+                view.addOnLayoutChangeListener(it)
+                view.addOnAttachStateChangeListener(it)
+            }
         }
         binding.render = render
         binding.schedule()
     }
 
-    /** 只处理独立背景控件的图片与背景 drawable，不影响同级文字。 */
-    fun applyDimming(view: ImageView, snapshot: SettingsSnapshot) {
-        val percent = if (!snapshot.isMemberCardCustomizeEnabled) {
+    /** 若该视图已被接管，按最新快照刷新暗化（支持将暗化归零或关闭总开关时立即清除）。 */
+    fun applyDimmingIfBound(view: ImageView, snapshot: SettingsSnapshot) {
+        val binding = synchronized(bindings) { bindings[view]?.get() } ?: return
+        binding.applyDimming(view, dimmingPercent(view, snapshot))
+    }
+
+    fun detachAll(): ArrayList<Array<Any?>> {
+        val targets = ArrayList<Array<Any?>>()
+        val entries = synchronized(bindings) {
+            bindings.entries.toList().also { bindings.clear() }
+        }
+        entries.forEach { (view, ref) ->
+            ref.get()?.let { binding ->
+                targets.add(arrayOf(binding.role, WeakReference(view)))
+                binding.dispose(view)
+            }
+        }
+        return targets
+    }
+
+    private fun dimmingPercent(view: ImageView, snapshot: SettingsSnapshot): Int {
+        val raw = if (!snapshot.isMemberCardCustomizeEnabled) {
             0
         } else if (UiStyle.isNight(view.context)) {
             snapshot.memberCardBackgroundDimDarkPercent
         } else {
             snapshot.memberCardBackgroundDimLightPercent
         }
-        bindings[view]?.get()?.applyDimming(view, percent.coerceIn(0, 100))
-    }
-
-    fun detachAll(): ArrayList<Array<Any?>> {
-        val targets = ArrayList<Array<Any?>>()
-        bindings.entries.toList().forEach { (view, ref) ->
-            ref.get()?.let { binding ->
-                targets.add(arrayOf(binding.role, WeakReference(view)))
-                binding.dispose(view)
-            }
-        }
-        bindings.clear()
-        return targets
+        return raw.coerceIn(0, 100)
     }
 
     private class Binding(view: ImageView, val role: String) : View.OnLayoutChangeListener,
@@ -65,7 +76,7 @@ internal object MemberCardBackgroundLayout {
         private var backgroundDrawable: Drawable? = null
         private var backgroundFilter: ColorFilter? = null
         private var appliedBackgroundFilter: ColorFilter? = null
-        var render: ((ImageView) -> Unit)? = null
+        var render: ((ImageView, SettingsSnapshot) -> Unit)? = null
 
         init {
             if (view.isAttachedToWindow) observeTheme()
@@ -127,10 +138,14 @@ internal object MemberCardBackgroundLayout {
             render = null
             if (appliedImageFilter != null && view.colorFilter === appliedImageFilter) view.colorFilter = imageFilter
             restoreBackgroundFilter()
+            imageFilter = null
+            appliedImageFilter = null
+            backgroundDrawable = null
+            backgroundFilter = null
         }
 
         fun schedule() {
-            if (com.xiyunmn.puredupan.hook.runtime.ModuleLifetime.isRetiring) return
+            if (ModuleLifetime.isRetiring) return
             val view = target.get() ?: return
             if (!view.isAttachedToWindow || observer != null) return
             view.viewTreeObserver.takeIf { it.isAlive }?.let {
@@ -148,9 +163,11 @@ internal object MemberCardBackgroundLayout {
         override fun onPreDraw(): Boolean {
             cancel()
             target.get()?.takeIf { it.isAttachedToWindow && it.width > 0 && it.height > 0 }
-                ?.let {
+                ?.let { view ->
                     try {
-                        render?.invoke(it)
+                        val snapshot = HookSettings.memberCardSnapshot()
+                        render?.invoke(view, snapshot)
+                        applyDimming(view, dimmingPercent(view, snapshot))
                     } catch (e: Exception) {
                         XposedCompat.logW("[MemberCardBackgroundLayout] render failed: ${e.message}")
                     }

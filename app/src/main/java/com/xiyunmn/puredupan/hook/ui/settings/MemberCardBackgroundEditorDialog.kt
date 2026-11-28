@@ -6,7 +6,6 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Handler
@@ -347,23 +346,9 @@ internal object MemberCardBackgroundEditorDialog {
         val targetHeight = (targetWidth / cropAspectRatio.coerceIn(0.35f, 6f))
             .toInt()
             .coerceAtLeast(240)
-        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         return try {
-            resolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, options)
-            }
-            if (options.outWidth <= 0 || options.outHeight <= 0) return null
-            options.inSampleSize = calculateBitmapInSampleSize(
-                options.outWidth,
-                options.outHeight,
-                targetWidth,
-                targetHeight,
-            )
-            options.inJustDecodeBounds = false
-            options.inPreferredConfig = Bitmap.Config.ARGB_8888
-            resolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, options)
-            }
+            com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.membercard.MemberCardImageIo
+                .decodeSampledBitmap(resolver, uri, targetWidth, targetHeight)
         } catch (t: Throwable) {
             XposedCompat.logW("$LOG_TAG load background preview failed: ${t.message}")
             null
@@ -404,21 +389,5 @@ internal object MemberCardBackgroundEditorDialog {
         } else {
             defaultAspectRatio
         }.coerceIn(0.35f, 6f)
-    }
-
-    private fun calculateBitmapInSampleSize(
-        sourceWidth: Int,
-        sourceHeight: Int,
-        targetWidth: Int,
-        targetHeight: Int,
-    ): Int {
-        var sampleSize = 1
-        while (
-            sourceWidth / (sampleSize * 2) >= targetWidth &&
-            sourceHeight / (sampleSize * 2) >= targetHeight
-        ) {
-            sampleSize *= 2
-        }
-        return sampleSize.coerceAtLeast(1)
     }
 }

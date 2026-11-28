@@ -2,7 +2,12 @@ package com.xiyunmn.puredupan.hook.runtime
 
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.Home26CustomizeHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeCustomizeHook
+import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeSaveCardBindingResolver
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeSavedHistoryCache
+import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeSavedHistoryClient
+import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.membercard.MemberCardBackgroundViewer
+import com.xiyunmn.puredupan.hook.feature.baidu.domestic.ui.membercard.DomesticMemberCardCustomizeHook
+import com.xiyunmn.puredupan.hook.feature.baidu.intl.ui.membercard.IntlMemberCardCustomizeHook
 import com.xiyunmn.puredupan.hook.host.HomeUiModeRuntime
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.DownloadOpenWithHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.aboutme.AboutMeBottomContentPositionHook
@@ -42,10 +47,15 @@ internal object HostResourceCleanup {
         failures.run("AutoDailySignInScheduler") { AutoDailySignInScheduler.disposeForReload() }
         failures.run("DomesticAutoDailySignInHook") { DomesticAutoDailySignInHook.disposeForReload() }
         failures.run("IntlAutoDailySignInHook") { IntlAutoDailySignInHook.disposeForReload() }
+        failures.run("HomeSavedHistoryClient") { HomeSavedHistoryClient.disposeForReload(failures) }
         failures.run("HomeCustomizeHook") { HomeCustomizeHook.disposeForReload(failures) }
         failures.run("Home26CustomizeHook") { Home26CustomizeHook.disposeForReload(failures) }
+        failures.run("HomeSaveCardBindingResolver") { HomeSaveCardBindingResolver.disposeForReload() }
         failures.run("HomeUiModeRuntime") { HomeUiModeRuntime.disposeForReload() }
         failures.run("HomeSavedHistoryCache") { HomeSavedHistoryCache.disposeForReload() }
+        failures.run("DomesticMemberCardCustomizeHook") { DomesticMemberCardCustomizeHook.disposeForReload() }
+        failures.run("IntlMemberCardCustomizeHook") { IntlMemberCardCustomizeHook.disposeForReload() }
+        failures.run("MemberCardBackgroundViewer") { MemberCardBackgroundViewer.disposeForReload() }
         failures.run("DownloadOpenWithHook") { DownloadOpenWithHook.disposeForReload() }
         failures.run("AboutMeBottomContentPositionHook") { AboutMeBottomContentPositionHook.disposeForReload() }
         failures.run("DomesticSharePushGuideBlockHook") { DomesticSharePushGuideBlockHook.disposeForReload() }
