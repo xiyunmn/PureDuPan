@@ -7,6 +7,7 @@ import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.BaiduSystemNightModeSy
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.ComposeSearchThemeCompat
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.FileFilterThemeCompat
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.FlutterSearchThemeRefresh
+import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.Home26KingKongThemeCompat
 import com.xiyunmn.puredupan.hook.ui.HostThemeChangeDispatcher
 
 /** 在导出原生启动图后解除本代主题资源的所有权。 */
@@ -14,6 +15,7 @@ internal object ThemeResourceCleanup {
     fun exportState(): ArrayList<Array<Any?>> = ArrayList<Array<Any?>>().apply {
         addAll(ComposeSearchThemeCompat.exportState())
         addAll(FileFilterThemeCompat.exportState())
+        addAll(Home26KingKongThemeCompat.exportState())
         addAll(BaiduSystemNightModeSyncHook.exportState())
     }
 
@@ -27,6 +29,7 @@ internal object ThemeResourceCleanup {
                     ComposeSearchThemeCompat.restoreTarget(activity, valueAt(2) ?: continue)
                 }
                 "file-filter" -> FileFilterThemeCompat.restoreTarget(valueAt(1) ?: continue)
+                "home26-kingkong" -> Home26KingKongThemeCompat.restoreTarget(valueAt(1) ?: continue)
                 "night-owner" -> BaiduSystemNightModeSyncHook.restoreOwner(target)
             }
         }
@@ -40,6 +43,7 @@ internal object ThemeResourceCleanup {
         failures.run("BaiduSystemNightModeSyncHook") { BaiduSystemNightModeSyncHook.disposeAllForReload() }
         failures.run("ComposeSearchThemeCompat") { ComposeSearchThemeCompat.disposeForReload() }
         failures.run("FileFilterThemeCompat") { FileFilterThemeCompat.disposeForReload() }
+        failures.run("Home26KingKongThemeCompat") { Home26KingKongThemeCompat.disposeForReload() }
         failures.run("FlutterSearchThemeRefresh") { FlutterSearchThemeRefresh.disposeForReload() }
         failures.run("HostThemeChangeDispatcher") { HostThemeChangeDispatcher.disposeForReload() }
     }

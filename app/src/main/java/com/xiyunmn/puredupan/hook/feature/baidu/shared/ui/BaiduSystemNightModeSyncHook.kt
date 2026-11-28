@@ -128,6 +128,7 @@ internal class BaiduSystemNightModeSyncHook(
         hostLoader = cl
         val mod = XposedCompat.module ?: return
         FileFilterThemeCompat.hook(cl)
+        Home26KingKongThemeCompat.hook(cl)
         ComposeSearchThemeCompat.hook(cl)
         if (!hookState.markInstalled()) return
 
