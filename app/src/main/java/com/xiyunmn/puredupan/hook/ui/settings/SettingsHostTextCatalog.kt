@@ -256,6 +256,10 @@ internal object SettingsHostTextCatalog {
                 UiText.Settings.HIDE_HOME_TOOLBAR_LABEL,
                 UiText.Settings.HIDE_HOME_TOOLBAR_DESC,
             ),
+            SettingsUserState.KEY_HOME_TOP_BAR_LOCK_ENABLED to text(
+                UiText.Settings.HOME_TOP_BAR_LOCK_LABEL,
+                UiText.Settings.HOME_TOP_BAR_LOCK_DESC,
+            ),
             SettingsUserState.KEY_HIDE_HOME_RECOMMEND_SECTION to text(
                 UiText.Settings.HIDE_HOME_RECOMMEND_SECTION_LABEL,
                 UiText.Settings.HIDE_HOME_RECOMMEND_SECTION_DESC,
@@ -272,6 +276,22 @@ internal object SettingsHostTextCatalog {
                 UiText.Settings.HIDE_HOME_RECENT_SECTION_LABEL,
                 UiText.Settings.HIDE_HOME_RECENT_SECTION_DESC,
             ),
+            SettingsUserState.KEY_HIDE_HOME_RECENT_SAVE_CARD to text(
+                UiText.Settings.HIDE_HOME_RECENT_SAVE_CARD_LABEL,
+                UiText.Settings.HIDE_HOME_RECENT_SAVE_CARD_DESC,
+            ),
+            SettingsUserState.KEY_HIDE_HOME_INSPIRATION_SECTION to text(
+                UiText.Settings.HIDE_HOME_INSPIRATION_SECTION_LABEL,
+                UiText.Settings.HIDE_HOME_INSPIRATION_SECTION_DESC,
+            ),
+            SettingsUserState.KEY_DISABLE_HOME_PULL_UP_KUKUAI to text(
+                UiText.Settings.DISABLE_HOME_PULL_UP_KUKUAI_LABEL,
+                UiText.Settings.DISABLE_HOME_PULL_UP_KUKUAI_DESC,
+            ),
+            SettingsUserState.KEY_DISABLE_HOME_PULL_DOWN_REFRESH to text(
+                UiText.Settings.DISABLE_HOME_PULL_DOWN_REFRESH_LABEL,
+                UiText.Settings.DISABLE_HOME_PULL_DOWN_REFRESH_DESC,
+            ),
             SettingsUserState.KEY_HOME_RECENT_ITEM_LIMIT to text(
                 UiText.Settings.HOME_RECENT_ITEM_LIMIT_LABEL,
                 UiText.Settings.HOME_RECENT_ITEM_LIMIT_DESC,
@@ -284,9 +304,21 @@ internal object SettingsHostTextCatalog {
                 UiText.Settings.HOME_SAVE_VERTICAL_LAYOUT_LABEL,
                 UiText.Settings.HOME_SAVE_VERTICAL_LAYOUT_DESC,
             ),
+            SettingsUserState.KEY_HOME_SAVE_ITEM_LIMIT_ENABLED to text(
+                UiText.Settings.HOME_SAVE_ITEM_LIMIT_ENABLED_LABEL,
+                UiText.Settings.HOME_SAVE_ITEM_LIMIT_ENABLED_DESC,
+            ),
             SettingsUserState.KEY_HOME_SAVE_ITEM_LIMIT to text(
                 UiText.Settings.HOME_SAVE_ITEM_LIMIT_LABEL,
                 UiText.Settings.HOME_SAVE_ITEM_LIMIT_DESC,
+            ),
+            SettingsUserState.KEY_HOME_LINK_ITEM_LIMIT_ENABLED to text(
+                UiText.Settings.HOME_LINK_ITEM_LIMIT_ENABLED_LABEL,
+                UiText.Settings.HOME_LINK_ITEM_LIMIT_ENABLED_DESC,
+            ),
+            SettingsUserState.KEY_HOME_LINK_ITEM_LIMIT to text(
+                UiText.Settings.HOME_LINK_ITEM_LIMIT_LABEL,
+                UiText.Settings.HOME_LINK_ITEM_LIMIT_DESC,
             ),
             SettingsUserState.KEY_FILE_PAGE_CUSTOMIZE to text(
                 UiText.Settings.FILE_PAGE_CUSTOMIZE_LABEL,

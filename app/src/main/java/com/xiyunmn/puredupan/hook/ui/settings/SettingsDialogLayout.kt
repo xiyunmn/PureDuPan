@@ -49,6 +49,10 @@ internal object SettingsDialogLayout {
         }
     }
 
+    fun createHomeExtendedFeaturesSectionTitle(context: Context, padding: Int): TextView {
+        return createSectionTitle(context, padding, UiText.Settings.HOME_EXTENDED_FEATURES_SECTION_TITLE)
+    }
+
     fun createCustomHideWidgetSectionTitle(context: Context, padding: Int): TextView {
         return createSectionTitle(context, padding, UiText.Settings.CUSTOM_HIDE_WIDGET_SECTION_TITLE)
     }

@@ -9,6 +9,7 @@ import android.content.ContextWrapper
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.MessageQueue
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -59,6 +60,7 @@ object HomeCustomizeHook {
     private val saveTabListenerFields = mutableMapOf<Class<*>, Field?>()
     private val saveTabSelectionHooks = mutableSetOf<Method>()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val idleHandlers = mutableSetOf<MessageQueue.IdleHandler>()
     private val scrollCompats = mutableListOf<HomeFeedScrollCompat>()
     private val wrappers = WeakHashMap<VerticalSaveRows, Boolean>()
     private val originalRowTags = WeakHashMap<View, Any?>()
@@ -135,6 +137,12 @@ object HomeCustomizeHook {
 
     internal fun disposeForReload(failures: HotReloadFailures) {
         mainHandler.removeCallbacksAndMessages(null)
+        synchronized(idleHandlers) {
+            idleHandlers.toList().forEach { handler ->
+                failures.run("home: remove idle handler") { Looper.getMainLooper().queue.removeIdleHandler(handler) }
+            }
+            idleHandlers.clear()
+        }
         observers.toMap().forEach { (observer, owner) ->
             failures.run("home: remove observer ${owner.second.declaringClass.name}") {
                 owner.second.invoke(owner.first, observer)
@@ -173,10 +181,12 @@ object HomeCustomizeHook {
 
     private class SavedHistorySession(val uid: String, val itemClass: Class<*>) {
         var request = SavedHistoryRetryState()
-        var items: List<Any>? = HomeSavedHistoryCache.read(uid, itemClass)
+        var items: List<Any>? = HomeSavedHistoryCache.readMemory(uid, itemClass)
+        var diskLoadStarted = items != null
         var nativeItems: List<Any> = emptyList()
         var nativeRevision = 0
         var needsSnapshot = false
+        var lastRefreshAtMs = 0L
     }
 
     internal fun hook(cl: ClassLoader) {
@@ -1210,8 +1220,12 @@ object HomeCustomizeHook {
     }
 
     private fun prepareVerticalSaveRows(card: ViewGroup) {
-        val limit = HookSettings.homeSaveItemLimit.coerceIn(1, 10)
         for (subscription in listOf(false, true)) {
+            val limit = if (subscription) {
+                HookSettings.homeLinkItemLimit.coerceIn(1, 10)
+            } else {
+                HookSettings.homeSaveItemLimit.coerceIn(1, 10)
+            }
             val group = findHostView<ViewGroup>(
                 card, if (subscription) "linkHorizontalScrollView" else "horizontalScrollView",
             ) ?: continue
@@ -1289,7 +1303,11 @@ object HomeCustomizeHook {
         if (group == null || !verticalSaveGroups.containsKey(group)) return
         val wrapper = group.getChildAt(0) as? VerticalSaveRows ?: return
 
-        val limit = HookSettings.homeSaveItemLimit.coerceIn(1, 10)
+        val limit = if (isSubscription) {
+            HookSettings.homeLinkItemLimit.coerceIn(1, 10)
+        } else {
+            HookSettings.homeSaveItemLimit.coerceIn(1, 10)
+        }
         val visibleCount = minOf(limit, items.size)
         for (index in 0 until minOf(3, wrapper.childCount)) {
             wrapper.getChildAt(index).visibility = if (index < visibleCount) View.VISIBLE else View.GONE
@@ -1472,10 +1490,20 @@ object HomeCustomizeHook {
             val response = invokeNoArg(result, "getData") ?: return null
             val info = invokeNoArg(response, "getData") ?: return null
             val source = invokeNoArg(info, "getData") as? List<*> ?: return null
-            source.filter { item ->
-                val status = item?.let { invokeNoArg(it, "getStatus") } as? Number
+            val valid = source.filterNotNull().filter { item ->
+                val status = invokeNoArg(item, "getStatus") as? Number
                 status?.toInt() == 0
-            }.take(HookSettings.homeSaveItemLimit.coerceIn(1, 10))
+            }.take(SavedHistorySnapshotRules.MAX_ITEMS)
+            if (valid.isNotEmpty()) {
+                val cl = valid.first().javaClass.classLoader
+                if (cl != null) {
+                    runCatching {
+                        val uid = resolveAccountCredentials(cl).uid
+                        HomeSavedHistoryCache.writeSubscriptions(uid, valid.first().javaClass, valid)
+                    }
+                }
+            }
+            valid.take(HookSettings.homeLinkItemLimit.coerceIn(1, 10))
         }.getOrNull()
     }
 
@@ -1505,12 +1533,19 @@ object HomeCustomizeHook {
             count++
             // cacheHomeSaveCard 在首次状态收集前提供缓存入口。
             // homeSaveCardInfo 在账号或首页数据稍后就绪时补充加载。
-            listOf("cacheHomeSaveCard", "homeSaveCardInfo").forEach { methodName ->
+            listOf("cacheHomeSaveCard", "homeSaveCardInfo", "updateCardInfo").forEach { methodName ->
                 val method = XposedCompat.findMethodOrNull(clazz, methodName) ?: return@forEach
-                mod.hook(method).setId("HomeCustomizeHook:hookSavedHistoryLoading:method").intercept { chain ->
+                mod.hook(method).setId("HomeCustomizeHook:hookSavedHistoryLoading:$methodName").intercept { chain ->
                     if (ModuleLifetime.isRetiring) return@intercept chain.proceed()
                     val result = chain.proceed()
-                    chain.thisObject?.let { startSavedHistory(it, cl, methodName == "homeSaveCardInfo") }
+                    chain.thisObject?.let { vm ->
+                        if (methodName == "updateCardInfo" || methodName == "cacheHomeSaveCard") {
+                            preloadSubscriptionCache(vm, cl)
+                        }
+                        if (methodName != "updateCardInfo") {
+                            startSavedHistory(vm, cl, methodName == "homeSaveCardInfo")
+                        }
+                    }
                     result
                 }
                 count++
@@ -1520,8 +1555,55 @@ object HomeCustomizeHook {
     }
 
     private fun isSavedHistoryExpansionEnabled(): Boolean =
-        isSaveCardVerticalLayoutEnabled() && !HookSettings.isHomeSaveSectionHidden &&
-            HookSettings.homeSaveItemLimit > 3
+        isSaveCardVerticalLayoutEnabled() && !HookSettings.isHomeSaveSectionHidden
+
+    private fun preloadSubscriptionCache(viewModel: Any, cl: ClassLoader) {
+        if (!isSavedHistoryExpansionEnabled()) return
+        runCatching {
+            val uid = resolveAccountCredentials(cl).uid
+            val itemClass = XposedCompat.findClassOrNull(
+                viewModel.javaClass.name.replace(
+                    ".ui.viewmodels.NewHomeSaveCardViewModel", ".logic.model.UpdatedDataInfo",
+                ), cl,
+            ) ?: return
+            val vmRef = WeakReference(viewModel)
+            HomeSavedHistoryCache.readSubscriptionsAsync(uid, itemClass) { cached ->
+                val vm = vmRef.get() ?: return@readSubscriptionsAsync
+                if (cached.isNullOrEmpty() || !isSavedHistoryExpansionEnabled()) return@readSubscriptionsAsync
+                publishCachedSubscriptions(vm, cached.take(HookSettings.homeLinkItemLimit.coerceIn(1, 10)))
+            }
+        }
+    }
+
+    private fun publishCachedSubscriptions(viewModel: Any, items: List<Any>) {
+        runCatching {
+            val stateFlow = findSaveCardStateFlow(viewModel) ?: return
+            val current = invokeNoArg(stateFlow, "getValue") ?: return
+            if (!HomeSaveCardBindingResolver.isUiState(current.javaClass)) return
+            val existing = readSaveCardStateList(current, ".UpdatedDataInfo")
+            if (existing.isNotEmpty()) return
+            val copy = current.javaClass.declaredMethods.singleOrNull { method ->
+                !Modifier.isStatic(method.modifiers) && method.returnType == current.javaClass &&
+                    method.parameterTypes.size == 5 && method.parameterTypes[0].isEnum &&
+                    List::class.java.isAssignableFrom(method.parameterTypes[1]) &&
+                    List::class.java.isAssignableFrom(method.parameterTypes[2]) &&
+                    method.parameterTypes[3] == Boolean::class.javaPrimitiveType
+            }?.apply { isAccessible = true } ?: return
+            val linkState = copy.parameterTypes[0].enumConstants
+                ?.firstOrNull { (it as? Enum<*>)?.name == "LINK_UPDATE_DATA" } ?: return
+            val fields = current.javaClass.declaredFields.filter { !Modifier.isStatic(it.modifiers) }
+            val saveList = readSaveCardStateList(current, ".SavedDataInfo")
+            val hasMore = fields.singleOrNull { it.type == Boolean::class.javaPrimitiveType }
+                ?.apply { isAccessible = true }?.getBoolean(current) ?: false
+            val extra = fields.firstOrNull { it.type == copy.parameterTypes[4] }
+                ?.apply { isAccessible = true }?.get(current)
+            val nextState = copy.invoke(current, linkState, saveList, items, hasMore, extra) ?: return
+            val setValue = stateFlow.javaClass.methods.firstOrNull {
+                it.name == "setValue" && it.parameterTypes.size == 1
+            } ?: return
+            setValue.invoke(stateFlow, nextState)
+        }
+    }
 
     private fun savedHistorySession(viewModel: Any, cl: ClassLoader): SavedHistorySession {
         val uid = resolveAccountCredentials(cl).uid
@@ -1565,9 +1647,15 @@ object HomeCustomizeHook {
         if (!isSavedHistoryExpansionEnabled()) return
         runCatching {
             val session = savedHistorySession(viewModel, cl)
-            if (refresh && (session.request.phase == SavedHistoryRetryState.Phase.COMPLETE ||
-                    session.request.phase == SavedHistoryRetryState.Phase.TERMINAL)
-            ) session.request = SavedHistoryRetryState()
+            ensureSavedCachePreloaded(viewModel, session)
+            val now = System.currentTimeMillis()
+            if (refresh && now - session.lastRefreshAtMs >= 30_000L && (
+                    session.request.phase == SavedHistoryRetryState.Phase.COMPLETE ||
+                        session.request.phase == SavedHistoryRetryState.Phase.TERMINAL
+                    )
+            ) {
+                session.request = SavedHistoryRetryState()
+            }
             val requestState = session.request
             val delayMillis = synchronized(requestState) { requestState.scheduleNext() } ?: return
             postSavedHistoryAttempt(viewModel, cl, session, requestState, delayMillis)
@@ -1579,6 +1667,28 @@ object HomeCustomizeHook {
         }
     }
 
+    private fun ensureSavedCachePreloaded(viewModel: Any, session: SavedHistorySession) {
+        if (session.diskLoadStarted) {
+            val cached = session.items
+            if (!cached.isNullOrEmpty() && session.nativeItems.isEmpty()) {
+                publishSavedHistory(viewModel, cached.take(HookSettings.homeSaveItemLimit.coerceIn(1, 10)))
+            }
+            return
+        }
+        session.diskLoadStarted = true
+        val vmRef = WeakReference(viewModel)
+        HomeSavedHistoryCache.readAsync(session.uid, session.itemClass) { loaded ->
+            val vm = vmRef.get() ?: return@readAsync
+            if (loaded.isNullOrEmpty() || !isSavedHistoryExpansionEnabled() || saveHistorySessions[vm] !== session) {
+                return@readAsync
+            }
+            if (session.items == null) session.items = loaded
+            val limit = HookSettings.homeSaveItemLimit.coerceIn(1, 10)
+            val expanded = HomeSavedHistoryCache.extend(session.nativeItems, loaded, limit)
+            if (expanded != null) publishSavedHistory(vm, expanded)
+        }
+    }
+
     private fun postSavedHistoryAttempt(
         viewModel: Any,
         cl: ClassLoader,
@@ -1587,17 +1697,45 @@ object HomeCustomizeHook {
         delayMillis: Long,
     ) {
         val reference = WeakReference(viewModel)
-        mainHandler.postDelayed(
-            {
-                val model = reference.get() ?: return@postDelayed
-                if (!isSavedHistoryExpansionEnabled() || saveHistorySessions[model] !== session ||
-                    session.request !== requestState
-                ) return@postDelayed
-                if (!synchronized(requestState) { requestState.beginScheduledAttempt() }) return@postDelayed
-                requestSavedHistory(model, cl, session, requestState)
-            },
-            delayMillis,
-        )
+        val trigger = Runnable {
+            val model = reference.get() ?: return@Runnable
+            if (ModuleLifetime.isRetiring || !isSavedHistoryExpansionEnabled() ||
+                saveHistorySessions[model] !== session || session.request !== requestState
+            ) return@Runnable
+            if (!synchronized(requestState) { requestState.beginScheduledAttempt() }) return@Runnable
+            session.lastRefreshAtMs = System.currentTimeMillis()
+            requestSavedHistory(model, cl, session, requestState)
+        }
+        if (delayMillis > 0L) {
+            mainHandler.postDelayed(trigger, delayMillis)
+            return
+        }
+        // 首次网络刷新让位于主线程首屏绘制，在空闲时执行并保留 6s 兜底。
+        var fired = false
+        lateinit var idleHandler: MessageQueue.IdleHandler
+        val fallback = Runnable {
+            if (fired) return@Runnable
+            fired = true
+            unregisterIdleHandler(idleHandler)
+            trigger.run()
+        }
+        idleHandler = MessageQueue.IdleHandler {
+            synchronized(idleHandlers) { idleHandlers.remove(idleHandler) }
+            if (!fired) {
+                fired = true
+                mainHandler.removeCallbacks(fallback)
+                trigger.run()
+            }
+            false
+        }
+        synchronized(idleHandlers) { idleHandlers += idleHandler }
+        Looper.getMainLooper().queue.addIdleHandler(idleHandler)
+        mainHandler.postDelayed(fallback, 6_000L)
+    }
+
+    private fun unregisterIdleHandler(handler: MessageQueue.IdleHandler) {
+        synchronized(idleHandlers) { idleHandlers.remove(handler) }
+        runCatching { Looper.getMainLooper().queue.removeIdleHandler(handler) }
     }
 
     private fun requestSavedHistory(
@@ -1628,7 +1766,7 @@ object HomeCustomizeHook {
                     method.parameterTypes[0] == evidenceClass &&
                     method.parameterTypes.drop(1).all { it == Int::class.javaPrimitiveType }
             }?.apply { isAccessible = true } ?: error("fetchSavedList unavailable")
-            val liveData = fetchMethod.invoke(service, evidence, 1, limit, 0)
+            val liveData = fetchMethod.invoke(service, evidence, 1, SavedHistorySnapshotRules.MAX_ITEMS, 0)
                 ?: error("saved history LiveData unavailable")
             synchronized(requestState) { requestState.markObserving() }
             if (!observeSavedHistory(
@@ -1734,7 +1872,7 @@ object HomeCustomizeHook {
                     }
                     detach()
                     runCatching {
-                        val source = history.take(limit)
+                        val source = history.take(SavedHistorySnapshotRules.MAX_ITEMS)
                         val mapped = source.mapNotNull { item ->
                             item?.let { mapSavedHistoryItem(it, session.itemClass) }
                         }
@@ -1742,11 +1880,11 @@ object HomeCustomizeHook {
                         if (mapped.size != source.size) return@runCatching
                         session.items = mapped
                         session.needsSnapshot = true
+                        saveHistorySnapshot(session, mapped)
                         val expanded = HomeSavedHistoryCache.refreshed(
                             session.nativeItems, mapped, limit, session.nativeRevision == nativeRevision,
                         )
                         if (expanded != null) {
-                            saveHistorySnapshot(session, expanded)
                             publishSavedHistory(model, expanded)
                         }
                     }.onFailure {

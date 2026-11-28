@@ -349,6 +349,8 @@ internal object PageCustomizeSettingsItemsBuilder {
         isChecked: (String) -> Boolean,
         recentItemLimit: Int,
         saveItemLimit: Int,
+        linkItemLimit: Int,
+        topBarLockMode: String = SettingsUserState.HOME_TOP_BAR_LOCK_MODE_COMPACT,
     ): SharedPreferences.Editor {
         val hasEnabledOption = hasEnabledHomeCustomizeOption(
             isFeatureVisible = isFeatureVisible,
@@ -359,6 +361,9 @@ internal object PageCustomizeSettingsItemsBuilder {
             isFeatureVisible(spec.key)
         }.forEach { spec ->
             editor.putBoolean(spec.key, isChecked(spec.key))
+        }
+        if (isFeatureVisible(SettingsUserState.KEY_HOME_TOP_BAR_LOCK_MODE)) {
+            editor.putString(SettingsUserState.KEY_HOME_TOP_BAR_LOCK_MODE, topBarLockMode)
         }
         if (isFeatureVisible(SettingsUserState.KEY_HOME_RECENT_ITEM_LIMIT)) {
             editor.putInt(
@@ -375,6 +380,15 @@ internal object PageCustomizeSettingsItemsBuilder {
                 saveItemLimit.coerceIn(
                     SettingsUserState.HOME_SAVE_ITEM_LIMIT_MIN,
                     SettingsUserState.HOME_SAVE_ITEM_LIMIT_MAX,
+                ),
+            )
+        }
+        if (isFeatureVisible(SettingsUserState.KEY_HOME_LINK_ITEM_LIMIT)) {
+            editor.putInt(
+                SettingsUserState.KEY_HOME_LINK_ITEM_LIMIT,
+                linkItemLimit.coerceIn(
+                    SettingsUserState.HOME_LINK_ITEM_LIMIT_MIN,
+                    SettingsUserState.HOME_LINK_ITEM_LIMIT_MAX,
                 ),
             )
         }

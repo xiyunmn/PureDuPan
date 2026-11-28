@@ -72,20 +72,34 @@ internal object SettingsUserState {
     const val KEY_HIDE_HOME_SEARCH_PLACEHOLDER = ConfigManager.KEY_HIDE_HOME_SEARCH_PLACEHOLDER
     const val KEY_HIDE_HOME_SEARCH_AIGC_ICON = ConfigManager.KEY_HIDE_HOME_SEARCH_AIGC_ICON
     const val KEY_HIDE_HOME_TOOLBAR = ConfigManager.KEY_HIDE_HOME_TOOLBAR
+    const val KEY_HOME_TOP_BAR_LOCK_ENABLED = ConfigManager.KEY_HOME_TOP_BAR_LOCK_ENABLED
+    const val KEY_HOME_TOP_BAR_LOCK_MODE = ConfigManager.KEY_HOME_TOP_BAR_LOCK_MODE
+    const val HOME_TOP_BAR_LOCK_MODE_COMPACT = ConfigManager.HOME_TOP_BAR_LOCK_MODE_COMPACT
+    const val HOME_TOP_BAR_LOCK_MODE_EXPANDED = ConfigManager.HOME_TOP_BAR_LOCK_MODE_EXPANDED
     const val KEY_HIDE_HOME_RECOMMEND_SECTION = ConfigManager.KEY_HIDE_HOME_RECOMMEND_SECTION
     const val KEY_HIDE_HOME_MEMORIES_SECTION = ConfigManager.KEY_HIDE_HOME_MEMORIES_SECTION
     const val KEY_HIDE_HOME_SAVE_SECTION = ConfigManager.KEY_HIDE_HOME_SAVE_SECTION
     const val KEY_HIDE_HOME_RECENT_SECTION = ConfigManager.KEY_HIDE_HOME_RECENT_SECTION
+    const val KEY_HIDE_HOME_RECENT_SAVE_CARD = ConfigManager.KEY_HIDE_HOME_RECENT_SAVE_CARD
+    const val KEY_HIDE_HOME_INSPIRATION_SECTION = ConfigManager.KEY_HIDE_HOME_INSPIRATION_SECTION
+    const val KEY_DISABLE_HOME_PULL_UP_KUKUAI = ConfigManager.KEY_DISABLE_HOME_PULL_UP_KUKUAI
+    const val KEY_DISABLE_HOME_PULL_DOWN_REFRESH = ConfigManager.KEY_DISABLE_HOME_PULL_DOWN_REFRESH
     const val KEY_HOME_RECENT_ITEM_LIMIT_ENABLED = ConfigManager.KEY_HOME_RECENT_ITEM_LIMIT_ENABLED
     const val KEY_HOME_RECENT_ITEM_LIMIT = ConfigManager.KEY_HOME_RECENT_ITEM_LIMIT
     const val KEY_HOME_SAVE_VERTICAL_LAYOUT = ConfigManager.KEY_HOME_SAVE_VERTICAL_LAYOUT
+    const val KEY_HOME_SAVE_ITEM_LIMIT_ENABLED = ConfigManager.KEY_HOME_SAVE_ITEM_LIMIT_ENABLED
     const val KEY_HOME_SAVE_ITEM_LIMIT = ConfigManager.KEY_HOME_SAVE_ITEM_LIMIT
+    const val KEY_HOME_LINK_ITEM_LIMIT_ENABLED = ConfigManager.KEY_HOME_LINK_ITEM_LIMIT_ENABLED
+    const val KEY_HOME_LINK_ITEM_LIMIT = ConfigManager.KEY_HOME_LINK_ITEM_LIMIT
     const val HOME_RECENT_ITEM_LIMIT_MIN = 1
     const val HOME_RECENT_ITEM_LIMIT_MAX = 10
     const val HOME_RECENT_ITEM_LIMIT_DEFAULT = 3
     const val HOME_SAVE_ITEM_LIMIT_MIN = 1
     const val HOME_SAVE_ITEM_LIMIT_MAX = 10
     const val HOME_SAVE_ITEM_LIMIT_DEFAULT = 3
+    const val HOME_LINK_ITEM_LIMIT_MIN = 1
+    const val HOME_LINK_ITEM_LIMIT_MAX = 10
+    const val HOME_LINK_ITEM_LIMIT_DEFAULT = 3
     const val KEY_FILE_PAGE_CUSTOMIZE = ConfigManager.KEY_FILE_PAGE_CUSTOMIZE
     const val KEY_HIDE_FILE_PAGE_BOTTOM_SAFETY_TIP =
         ConfigManager.KEY_HIDE_FILE_PAGE_BOTTOM_SAFETY_TIP
@@ -264,6 +278,12 @@ internal object SettingsUserState {
         return ConfigManager.readHomeTopPromotionHidden(prefs)
     }
 
+    fun readHomeTopBarLockMode(prefs: SharedPreferences): String {
+        return ConfigManager.normalizeHomeTopBarLockMode(
+            prefs.getString(KEY_HOME_TOP_BAR_LOCK_MODE, HOME_TOP_BAR_LOCK_MODE_COMPACT),
+        )
+    }
+
     fun readHomeRecentItemLimit(prefs: SharedPreferences): Int {
         return prefs.getInt(KEY_HOME_RECENT_ITEM_LIMIT, HOME_RECENT_ITEM_LIMIT_DEFAULT)
             .coerceIn(HOME_RECENT_ITEM_LIMIT_MIN, HOME_RECENT_ITEM_LIMIT_MAX)
@@ -272,6 +292,15 @@ internal object SettingsUserState {
     fun readHomeSaveItemLimit(prefs: SharedPreferences): Int {
         return prefs.getInt(KEY_HOME_SAVE_ITEM_LIMIT, HOME_SAVE_ITEM_LIMIT_DEFAULT)
             .coerceIn(HOME_SAVE_ITEM_LIMIT_MIN, HOME_SAVE_ITEM_LIMIT_MAX)
+    }
+
+    fun readHomeLinkItemLimit(prefs: SharedPreferences): Int {
+        val raw = if (prefs.contains(KEY_HOME_LINK_ITEM_LIMIT)) {
+            prefs.getInt(KEY_HOME_LINK_ITEM_LIMIT, HOME_LINK_ITEM_LIMIT_DEFAULT)
+        } else {
+            prefs.getInt(KEY_HOME_SAVE_ITEM_LIMIT, HOME_LINK_ITEM_LIMIT_DEFAULT)
+        }
+        return raw.coerceIn(HOME_LINK_ITEM_LIMIT_MIN, HOME_LINK_ITEM_LIMIT_MAX)
     }
 
     fun normalizeBottomBarSelection(selection: BottomBarTabSelection): BottomBarTabSelection {

@@ -1,5 +1,6 @@
 package com.xiyunmn.puredupan.hook.config.runtime
 
+import android.content.Context
 import com.xiyunmn.puredupan.hook.config.model.FeatureAvailabilityStatus
 import com.xiyunmn.puredupan.hook.host.HostRuntimeState
 
@@ -8,6 +9,10 @@ internal object ConfigHostRuntime {
 
     fun supportedPackageNames(): Set<String> {
         return HostRuntimeState.supportedPackageNames()
+    }
+
+    fun featureStatusMapFor(context: Context): Map<String, FeatureAvailabilityStatus> {
+        return HostRuntimeState.featureStatusMapFor(context)
     }
 
     fun featureStatusMapForPackage(packageName: String): Map<String, FeatureAvailabilityStatus> {

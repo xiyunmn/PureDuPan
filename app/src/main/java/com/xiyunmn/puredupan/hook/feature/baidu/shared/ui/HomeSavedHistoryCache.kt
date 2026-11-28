@@ -1,8 +1,11 @@
 package com.xiyunmn.puredupan.hook.feature.baidu.shared.ui
 
-import com.xiyunmn.puredupan.hook.runtime.ModuleLifetime
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
 import com.xiyunmn.puredupan.hook.config.runtime.HookSettings
 import com.xiyunmn.puredupan.hook.core.XposedCompat
+import com.xiyunmn.puredupan.hook.runtime.ModuleLifetime
 import com.xiyunmn.puredupan.hook.symbols.baidu.shared.BaiduHomeCardHookPoints
 import java.lang.reflect.Field
 import java.lang.reflect.Method
@@ -11,18 +14,22 @@ import java.security.MessageDigest
 import java.util.concurrent.Executors
 import org.json.JSONObject
 
-/** 按账号缓存转存历史快照，保存于宿主私有模块状态。 */
+/** 按账号永久缓存转存与订阅快照，所有磁盘读写与 JSON 编解码均在后台线程完成。 */
 internal object HomeSavedHistoryCache {
-    private const val KEY = "home_saved_history_snapshot_v1"
+    private const val SAVE_KEY = "home_saved_history_snapshot_v1"
+    private const val LINK_KEY = "home_link_update_snapshot_v1"
     private const val MAX_JSON_CHARS = 128 * 1024
-    private val writer = Executors.newSingleThreadExecutor { task ->
-        Thread(task, "PureDuPan-save-cache").apply {
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "PureDuPan-home-cache").apply {
             isDaemon = true
             contextClassLoader = HookSettings.appContext()?.classLoader ?: ClassLoader.getSystemClassLoader()
         }
     }
     private val codecs = mutableMapOf<ClassLoader, JsonCodec>()
     private val identityFields = mutableMapOf<Class<*>, Pair<Field, Field?>>()
+    private val memoryCache = mutableMapOf<String, List<Any>>()
 
     private class JsonCodec(cl: ClassLoader) {
         private val type = requireNotNull(XposedCompat.findClassOrNull(BaiduHomeCardHookPoints.GSON, cl))
@@ -40,9 +47,11 @@ internal object HomeSavedHistoryCache {
     }
 
     fun disposeForReload() {
-        writer.shutdown()
+        mainHandler.removeCallbacksAndMessages(null)
+        worker.shutdown()
         synchronized(codecs) { codecs.clear() }
         synchronized(identityFields) { identityFields.clear() }
+        synchronized(memoryCache) { memoryCache.clear() }
     }
 
     fun convert(source: Any, target: Class<*>): Any? = runCatching {
@@ -50,9 +59,62 @@ internal object HomeSavedHistoryCache {
         json.decode(json.encode(source), target)
     }.getOrNull()
 
-    fun read(uid: String, itemClass: Class<*>): List<Any>? = runCatching {
+    fun readMemory(uid: String, itemClass: Class<*>): List<Any>? =
+        synchronized(memoryCache) { memoryCache[memoryKey(SAVE_KEY, uid, itemClass)] }
+
+    fun readSubscriptionsMemory(uid: String, itemClass: Class<*>): List<Any>? =
+        synchronized(memoryCache) { memoryCache[memoryKey(LINK_KEY, uid, itemClass)] }
+
+    fun read(uid: String, itemClass: Class<*>): List<Any>? =
+        readMemory(uid, itemClass) ?: readFromDisk(SAVE_KEY, uid, itemClass, validateSavedIdentity = true)
+
+    fun readAsync(uid: String, itemClass: Class<*>, onLoaded: (List<Any>?) -> Unit) {
+        readMemory(uid, itemClass)?.let {
+            onLoaded(it)
+            return
+        }
+        submitBackground {
+            val loaded = readFromDisk(SAVE_KEY, uid, itemClass, validateSavedIdentity = true)
+            postMainIfActive { onLoaded(loaded) }
+        }
+    }
+
+    fun readSubscriptionsAsync(uid: String, itemClass: Class<*>, onLoaded: (List<Any>?) -> Unit) {
+        readSubscriptionsMemory(uid, itemClass)?.let {
+            onLoaded(it)
+            return
+        }
+        submitBackground {
+            val loaded = readFromDisk(LINK_KEY, uid, itemClass, validateSavedIdentity = false)
+            postMainIfActive { onLoaded(loaded) }
+        }
+    }
+
+    fun write(uid: String, itemClass: Class<*>, items: List<Any>) {
+        writeSnapshot(SAVE_KEY, uid, itemClass, items)
+    }
+
+    fun writeSubscriptions(uid: String, itemClass: Class<*>, items: List<Any>) {
+        writeSnapshot(LINK_KEY, uid, itemClass, items)
+    }
+
+    fun extend(nativeItems: List<Any>, snapshot: List<Any>, limit: Int): List<Any>? =
+        runCatching { SavedHistorySnapshotRules.extend(nativeItems, snapshot, limit, ::identity) }.getOrNull()
+
+    fun refreshed(
+        nativeItems: List<Any>, fresh: List<Any>, limit: Int, nativeUnchanged: Boolean,
+    ): List<Any>? = runCatching {
+        SavedHistorySnapshotRules.refreshed(nativeItems, fresh, limit, nativeUnchanged, ::identity)
+    }.getOrNull()
+
+    private fun readFromDisk(
+        prefKey: String,
+        uid: String,
+        itemClass: Class<*>,
+        validateSavedIdentity: Boolean,
+    ): List<Any>? = runCatching {
         val context = HookSettings.appContext() ?: return null
-        val raw = HookSettings.getModuleStatePrefs(context).getString(KEY, null) ?: return null
+        val raw = HookSettings.getModuleStatePrefs(context).getString(prefKey, null) ?: return null
         if (raw.length > MAX_JSON_CHARS) return null
         val snapshot = JSONObject(raw)
         if (snapshot.optString("owner") != ownerKey(uid) ||
@@ -67,46 +129,63 @@ internal object HomeSavedHistoryCache {
             return null
         }
         val list = items.filterNotNull()
-        list.takeIf { SavedHistorySnapshotRules.extend(it, it, 10, ::identity) != null }
+        val validated = if (validateSavedIdentity) {
+            list.takeIf { SavedHistorySnapshotRules.extend(it, it, SavedHistorySnapshotRules.MAX_ITEMS, ::identity) != null }
+        } else {
+            list
+        }
+        if (validated != null) {
+            synchronized(memoryCache) { memoryCache[memoryKey(prefKey, uid, itemClass)] = validated }
+        }
+        validated
     }.getOrNull()
 
-    fun write(uid: String, itemClass: Class<*>, items: List<Any>) {
+    private fun writeSnapshot(prefKey: String, uid: String, itemClass: Class<*>, items: List<Any>) {
         val context = HookSettings.appContext() ?: return
         val prefs = HookSettings.getModuleStatePrefs(context)
         val version = hostVersion()
         val snapshot = items.take(SavedHistorySnapshotRules.MAX_ITEMS)
-        // 在后台串行完成序列化和保存，避免滑动期间增加磁盘与 JSON 开销。
-        if (!ModuleLifetime.beginTask()) return
-        try {
-            writer.execute {
-                try {
-                    android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-                    runCatching {
-                        val raw = JSONObject()
-                            .put("owner", ownerKey(uid))
-                            .put("itemClass", itemClass.name)
-                            .put("hostVersion", version)
-                            .put("writtenAt", System.currentTimeMillis())
-                            .put("items", codec(itemClass).encode(snapshot))
-                            .toString()
-                        if (raw.length <= MAX_JSON_CHARS) prefs.edit().putString(KEY, raw).apply()
-                    }
-                } finally { ModuleLifetime.finishTask() }
+        if (snapshot.isEmpty()) return
+        synchronized(memoryCache) { memoryCache[memoryKey(prefKey, uid, itemClass)] = snapshot }
+        submitBackground {
+            runCatching {
+                val raw = JSONObject()
+                    .put("owner", ownerKey(uid))
+                    .put("itemClass", itemClass.name)
+                    .put("hostVersion", version)
+                    .put("writtenAt", System.currentTimeMillis())
+                    .put("items", codec(itemClass).encode(snapshot))
+                    .toString()
+                if (raw.length <= MAX_JSON_CHARS) prefs.edit().putString(prefKey, raw).apply()
             }
-        } catch (error: java.util.concurrent.RejectedExecutionException) {
-            ModuleLifetime.finishTask()
-            throw error
         }
     }
 
-    fun extend(nativeItems: List<Any>, snapshot: List<Any>, limit: Int): List<Any>? =
-        runCatching { SavedHistorySnapshotRules.extend(nativeItems, snapshot, limit, ::identity) }.getOrNull()
+    private fun submitBackground(task: () -> Unit) {
+        if (!ModuleLifetime.beginTask()) return
+        try {
+            worker.execute {
+                try {
+                    Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+                    task()
+                } finally {
+                    ModuleLifetime.finishTask()
+                }
+            }
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            ModuleLifetime.finishTask()
+        }
+    }
 
-    fun refreshed(
-        nativeItems: List<Any>, fresh: List<Any>, limit: Int, nativeUnchanged: Boolean,
-    ): List<Any>? = runCatching {
-        SavedHistorySnapshotRules.refreshed(nativeItems, fresh, limit, nativeUnchanged, ::identity)
-    }.getOrNull()
+    private fun postMainIfActive(block: () -> Unit) {
+        if (ModuleLifetime.isRetiring) return
+        mainHandler.post {
+            if (!ModuleLifetime.isRetiring) block()
+        }
+    }
+
+    private fun memoryKey(prefKey: String, uid: String, itemClass: Class<*>): String =
+        "$prefKey|${ownerKey(uid)}|${itemClass.name}"
 
     private fun identity(item: Any): Pair<Long, Long?>? {
         val fields = synchronized(identityFields) {

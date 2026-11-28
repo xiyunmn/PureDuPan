@@ -30,6 +30,7 @@ internal class PlanContext(
     val isMain: Boolean = host.isMain
     val isPushService: Boolean = host.isPushService
     val supportsOemPushHook: Boolean = host.supportsOemPushHook
+    val isHome26: Boolean = host.homeUiMode == com.xiyunmn.puredupan.hook.host.HomeUiMode.HOME26
 
     fun isFeatureAvailable(featureKey: String): Boolean {
         return host.isFeatureAvailable(featureKey)

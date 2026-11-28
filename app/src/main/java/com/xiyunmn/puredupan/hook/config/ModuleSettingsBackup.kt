@@ -37,6 +37,7 @@ internal object ModuleSettingsBackup {
     private val intKeys = setOf(
         FeatureKeys.KEY_HOME_RECENT_ITEM_LIMIT,
         FeatureKeys.KEY_HOME_SAVE_ITEM_LIMIT,
+        FeatureKeys.KEY_HOME_LINK_ITEM_LIMIT,
         FeatureKeys.KEY_MY_PAGE_CONTENT_OFFSET_Y_DP,
         FeatureKeys.KEY_MEMBER_CARD_SIZE_WIDTH_DP,
         FeatureKeys.KEY_MEMBER_CARD_SIZE_HEIGHT_DP,
@@ -52,6 +53,7 @@ internal object ModuleSettingsBackup {
     )
     private val stringKeys = setOf(
         FeatureKeys.KEY_DEFAULT_STARTUP_TAB,
+        FeatureKeys.KEY_HOME_TOP_BAR_LOCK_MODE,
         FeatureKeys.KEY_STORAGE_DOWNLOAD_TREE_URI,
         FeatureKeys.KEY_MEMBER_CARD_BACKGROUND_URI,
         FeatureKeys.KEY_MEMBER_CARD_DEFAULT_SIZE_SIGNATURE,

@@ -19,6 +19,7 @@ import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.BottomBarStaticTabHide
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.DefaultStartupTabHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.DownloadOpenWithHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.FilePageCustomizeHook
+import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.Home26CustomizeHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeCustomizeHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.NewHomeFabRemoveHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.SettingsImagePickerResultHook
@@ -89,9 +90,16 @@ internal object BaiduSharedPostAttachHookSpecs {
         }, featureKey = FeatureKeys.KEY_BLOCK_BOTTOM_BADGE) { cl -> BottomBarBadgeBlockHook.hook(cl) },
         HookSpec("HomeCustomizeHook", { context, settings, derived ->
             context.isMain &&
+                !context.isHome26 &&
                 settings.isHomeCustomizeEnabled &&
                 derived.hasHomeCustomizeOption
         }, featureKey = FeatureKeys.KEY_HOME_CUSTOMIZE) { cl -> HomeCustomizeHook.hook(cl) },
+        HookSpec("Home26CustomizeHook", { context, settings, derived ->
+            context.isMain &&
+                context.isHome26 &&
+                settings.isHomeCustomizeEnabled &&
+                derived.hasHomeCustomizeOption
+        }, featureKey = FeatureKeys.KEY_HOME_CUSTOMIZE) { cl -> Home26CustomizeHook.hook(cl) },
         HookSpec("FilePageCustomizeHook", { context, settings, derived ->
             context.isMain &&
                 settings.isFilePageCustomizeEnabled &&

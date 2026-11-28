@@ -40,6 +40,14 @@ internal object HookSettings {
         ConfigManager.init(context)
     }
 
+    fun refreshFeatureAvailability(context: Context) {
+        ConfigManager.applyFeatureAvailability(
+            context = context,
+            featureStatusMap = ConfigHostRuntime.featureStatusMapFor(context),
+            refreshRuntime = true,
+        )
+    }
+
     fun appContext(): Context? = ConfigManager.getAppContext()
 
     fun settingsSnapshot(): SettingsSnapshot {
@@ -307,6 +315,18 @@ internal object HookSettings {
     val isHomeToolbarHidden: Boolean
         get() = ConfigManager.isHomeToolbarHidden
 
+    val isHomeTopBarLockEnabled: Boolean
+        get() = ConfigManager.isHomeTopBarLockEnabled
+
+    val homeTopBarLockMode: String
+        get() = ConfigManager.homeTopBarLockMode
+
+    val isHomeTopBarLockedCompact: Boolean
+        get() = isHomeTopBarLockEnabled && homeTopBarLockMode == ConfigManager.HOME_TOP_BAR_LOCK_MODE_COMPACT
+
+    val isHomeTopBarLockedExpanded: Boolean
+        get() = isHomeTopBarLockEnabled && homeTopBarLockMode == ConfigManager.HOME_TOP_BAR_LOCK_MODE_EXPANDED
+
     val isHomeRecommendSectionHidden: Boolean
         get() = ConfigManager.isHomeRecommendSectionHidden
 
@@ -319,6 +339,18 @@ internal object HookSettings {
     val isHomeRecentSectionHidden: Boolean
         get() = ConfigManager.isHomeRecentSectionHidden
 
+    val isHomeRecentSaveCardHidden: Boolean
+        get() = ConfigManager.isHomeRecentSaveCardHidden
+
+    val isHomeInspirationSectionHidden: Boolean
+        get() = ConfigManager.isHomeInspirationSectionHidden
+
+    val isHomePullUpKukuaiDisabled: Boolean
+        get() = ConfigManager.isHomePullUpKukuaiDisabled
+
+    val isHomePullDownRefreshDisabled: Boolean
+        get() = ConfigManager.isHomePullDownRefreshDisabled
+
     val isHomeRecentItemLimitEnabled: Boolean
         get() = ConfigManager.isHomeRecentItemLimitEnabled
 
@@ -328,8 +360,17 @@ internal object HookSettings {
     val isHomeSaveVerticalLayoutEnabled: Boolean
         get() = ConfigManager.isHomeSaveVerticalLayoutEnabled
 
+    val isHomeSaveItemLimitEnabled: Boolean
+        get() = ConfigManager.isHomeSaveItemLimitEnabled
+
     val homeSaveItemLimit: Int
         get() = ConfigManager.homeSaveItemLimit
+
+    val isHomeLinkItemLimitEnabled: Boolean
+        get() = ConfigManager.isHomeLinkItemLimitEnabled
+
+    val homeLinkItemLimit: Int
+        get() = ConfigManager.homeLinkItemLimit
 
     val isPerformanceOptimizeEnabled: Boolean
         get() = ConfigManager.isPerformanceOptimizeEnabled

@@ -65,6 +65,7 @@ internal object BaiduSearchPageHookPoints {
         "com.baidu.netdisk.feedhome.logic.util.SearchDefaultContentHelper",
         "com.baidu.netdisk.guest25ai.feedhome.logic.util.SearchDefaultContentHelper",
         "com.baidu.netdisk.home25ai.feedhome.logic.util.SearchDefaultContentHelper",
+        "com.baidu.netdisk.home26ai.feedhome.logic.util.SearchDefaultContentHelper",
         "com.baidu.netdisk.newfeedhome.feedhome.logic.util.SearchDefaultContentHelper",
         "com.baidu.netdisk.util.SearchDefaultContentHelper",
     )

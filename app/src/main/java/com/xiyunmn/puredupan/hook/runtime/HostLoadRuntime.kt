@@ -5,6 +5,7 @@ import com.xiyunmn.puredupan.hook.core.XposedCompat
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.startup.SystemStartupSplashHook
 import com.xiyunmn.puredupan.hook.dexkit.DexKitCacheWarmUp
 import com.xiyunmn.puredupan.hook.dexkit.DexKitHostContext
+import com.xiyunmn.puredupan.hook.host.HomeUiMode
 import com.xiyunmn.puredupan.hook.host.HostDexKitRuntimeInfo
 import com.xiyunmn.puredupan.hook.host.HostProfile
 import com.xiyunmn.puredupan.hook.host.HostPackages
@@ -25,11 +26,16 @@ internal class HostLoadSession(
     fun shouldInstallAttachHook(processName: String): Boolean =
         HookInstallPlanner.shouldInstallAttachHook(host, processName)
 
-    fun postAttachPlan(processName: String, settings: SettingsSnapshot): HookInstallPlan =
+    fun postAttachPlan(
+        processName: String,
+        settings: SettingsSnapshot,
+        homeUiMode: HomeUiMode = HomeUiMode.LEGACY_HOME25,
+    ): HookInstallPlan =
         HookInstallPlanner.postAttachPlan(
             host = host,
             processName = processName,
             settings = settings,
+            homeUiMode = homeUiMode,
         )
 
     fun startDexKitWarmUp(

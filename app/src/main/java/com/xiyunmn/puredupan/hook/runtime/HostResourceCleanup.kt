@@ -1,7 +1,9 @@
 package com.xiyunmn.puredupan.hook.runtime
 
+import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.Home26CustomizeHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeCustomizeHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeSavedHistoryCache
+import com.xiyunmn.puredupan.hook.host.HomeUiModeRuntime
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.DownloadOpenWithHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.aboutme.AboutMeBottomContentPositionHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.automation.AutoDailySignInScheduler
@@ -20,7 +22,10 @@ import com.xiyunmn.puredupan.hook.feature.baidu.intl.performance.IntlNonCoreDiff
 
 /** 在主线程、退役获准后释放本代拥有的宿主资源。 */
 internal object HostResourceCleanup {
-    fun exportState(): ArrayList<Array<Any?>> = HomeCustomizeHook.exportState()
+    fun exportState(): ArrayList<Array<Any?>> = arrayListOf<Array<Any?>>().apply {
+        addAll(HomeCustomizeHook.exportState())
+        addAll(Home26CustomizeHook.exportState())
+    }
 
     fun prepareState(targets: List<Array<Any?>>, cl: ClassLoader) {
         HomeCustomizeHook.prepareState(targets, cl)
@@ -28,6 +33,7 @@ internal object HostResourceCleanup {
 
     fun restoreState(targets: List<Array<Any?>>, cl: ClassLoader) {
         HomeCustomizeHook.restoreState(targets, cl)
+        Home26CustomizeHook.restoreState(targets, cl)
     }
 
     fun disposeForReload(failures: HotReloadFailures) {
@@ -37,6 +43,8 @@ internal object HostResourceCleanup {
         failures.run("DomesticAutoDailySignInHook") { DomesticAutoDailySignInHook.disposeForReload() }
         failures.run("IntlAutoDailySignInHook") { IntlAutoDailySignInHook.disposeForReload() }
         failures.run("HomeCustomizeHook") { HomeCustomizeHook.disposeForReload(failures) }
+        failures.run("Home26CustomizeHook") { Home26CustomizeHook.disposeForReload(failures) }
+        failures.run("HomeUiModeRuntime") { HomeUiModeRuntime.disposeForReload() }
         failures.run("HomeSavedHistoryCache") { HomeSavedHistoryCache.disposeForReload() }
         failures.run("DownloadOpenWithHook") { DownloadOpenWithHook.disposeForReload() }
         failures.run("AboutMeBottomContentPositionHook") { AboutMeBottomContentPositionHook.disposeForReload() }

@@ -321,12 +321,60 @@ internal object PageCustomizeSettingsDialogs {
                 initialValue = SettingsUserState.readHomeSaveItemLimit(prefs),
                 valueFormatter = { value -> "${value} 项" },
             )
+            val linkItemLimitSlider = MemberCardSettingsControls.createIntSliderRow(
+                context = context,
+                label = UiText.Settings.HOME_LINK_ITEM_LIMIT_LABEL,
+                description = UiText.Settings.HOME_LINK_ITEM_LIMIT_DESC,
+                padding = padding,
+                minValue = SettingsUserState.HOME_LINK_ITEM_LIMIT_MIN,
+                maxValue = SettingsUserState.HOME_LINK_ITEM_LIMIT_MAX,
+                initialValue = SettingsUserState.readHomeLinkItemLimit(prefs),
+                valueFormatter = { value -> "${value} 项" },
+            )
+            var selectedTopBarLockMode = SettingsUserState.readHomeTopBarLockMode(prefs)
+            var onTopBarLockModeChanged: (() -> Unit)? = null
+            val topBarLockModeSelector = createBinaryHighlightSelectorRow(
+                context = context,
+                padding = padding,
+                leftLabel = UiText.Settings.HOME_TOP_BAR_LOCK_COMPACT_LABEL,
+                leftValue = SettingsUserState.HOME_TOP_BAR_LOCK_MODE_COMPACT,
+                rightLabel = UiText.Settings.HOME_TOP_BAR_LOCK_EXPANDED_LABEL,
+                rightValue = SettingsUserState.HOME_TOP_BAR_LOCK_MODE_EXPANDED,
+                initialValue = selectedTopBarLockMode,
+                onSelected = { mode ->
+                    selectedTopBarLockMode = mode
+                    onTopBarLockModeChanged?.invoke()
+                },
+            )
 
             fun visibleHomeRows(section: HomeCustomizeSettingsSection): List<View> {
                 return PageCustomizeSettingsItemsBuilder.homeCustomizeItemsIn(section, homeItems)
                     .visibleRows(rowsByKey)
             }
 
+            val extendedFeatureRows = buildList {
+                PageCustomizeSettingsItemsBuilder.homeCustomizeItemsIn(
+                    HomeCustomizeSettingsSection.EXTENDED_FEATURE,
+                    homeItems,
+                ).filter { it.item.visible }.forEach { entry ->
+                    rowsByKey[entry.key]?.let(::add)
+                    if (
+                        entry.key == SettingsUserState.KEY_HOME_TOP_BAR_LOCK_ENABLED &&
+                        settingsSession.isFeatureVisible(SettingsUserState.KEY_HOME_TOP_BAR_LOCK_MODE)
+                    ) {
+                        add(topBarLockModeSelector.row)
+                    }
+                }
+            }
+
+            SettingsDialogLayout.addTitledSection(
+                root = root,
+                context = context,
+                padding = padding,
+                titleView = SettingsDialogLayout.createHomeExtendedFeaturesSectionTitle(context, padding),
+                rows = extendedFeatureRows,
+                addDividerBefore = root.childCount > 0,
+            )
             SettingsDialogLayout.addTitledSection(
                 root = root,
                 context = context,
@@ -356,10 +404,22 @@ internal object PageCustomizeSettingsDialogs {
                         add(recentItemLimitSlider.row)
                     }
                     if (
-                        entry.key == SettingsUserState.KEY_HOME_SAVE_VERTICAL_LAYOUT &&
+                        (
+                            entry.key == SettingsUserState.KEY_HOME_SAVE_VERTICAL_LAYOUT ||
+                                entry.key == SettingsUserState.KEY_HOME_SAVE_ITEM_LIMIT_ENABLED
+                            ) &&
                         settingsSession.isFeatureVisible(SettingsUserState.KEY_HOME_SAVE_ITEM_LIMIT)
                     ) {
                         add(saveItemLimitSlider.row)
+                    }
+                    if (
+                        (
+                            entry.key == SettingsUserState.KEY_HOME_SAVE_VERTICAL_LAYOUT ||
+                                entry.key == SettingsUserState.KEY_HOME_LINK_ITEM_LIMIT_ENABLED
+                            ) &&
+                        settingsSession.isFeatureVisible(SettingsUserState.KEY_HOME_LINK_ITEM_LIMIT)
+                    ) {
+                        add(linkItemLimitSlider.row)
                     }
                 }
             }
@@ -379,8 +439,32 @@ internal object PageCustomizeSettingsDialogs {
             }
             val recentItemLimitSwitch =
                 switchesByKey[SettingsUserState.KEY_HOME_RECENT_ITEM_LIMIT_ENABLED]
-            val saveVerticalLayoutSwitch =
-                switchesByKey[SettingsUserState.KEY_HOME_SAVE_VERTICAL_LAYOUT]
+            val topBarLockSwitch =
+                switchesByKey[SettingsUserState.KEY_HOME_TOP_BAR_LOCK_ENABLED]
+            fun updateTopBarLockModeSelectorEnabled() {
+                setViewTreeEnabled(
+                    topBarLockModeSelector.row,
+                    topBarLockSwitch?.isChecked == true,
+                )
+            }
+            topBarLockSwitch?.setOnCheckedChangeListener { _, _ ->
+                updateTopBarLockModeSelectorEnabled()
+            }
+            updateTopBarLockModeSelectorEnabled()
+            val saveLimitParentKey =
+                if (settingsSession.isFeatureVisible(SettingsUserState.KEY_HOME_SAVE_ITEM_LIMIT_ENABLED)) {
+                    SettingsUserState.KEY_HOME_SAVE_ITEM_LIMIT_ENABLED
+                } else {
+                    SettingsUserState.KEY_HOME_SAVE_VERTICAL_LAYOUT
+                }
+            val linkLimitParentKey =
+                if (settingsSession.isFeatureVisible(SettingsUserState.KEY_HOME_LINK_ITEM_LIMIT_ENABLED)) {
+                    SettingsUserState.KEY_HOME_LINK_ITEM_LIMIT_ENABLED
+                } else {
+                    SettingsUserState.KEY_HOME_SAVE_VERTICAL_LAYOUT
+                }
+            val saveItemLimitToggleSwitch = switchesByKey[saveLimitParentKey]
+            val linkItemLimitToggleSwitch = switchesByKey[linkLimitParentKey]
             fun updateRecentItemLimitSliderEnabled() {
                 setViewTreeEnabled(
                     recentItemLimitSlider.row,
@@ -394,13 +478,30 @@ internal object PageCustomizeSettingsDialogs {
             fun updateSaveItemLimitSliderEnabled() {
                 setViewTreeEnabled(
                     saveItemLimitSlider.row,
-                    saveVerticalLayoutSwitch?.isChecked == true,
+                    saveItemLimitToggleSwitch?.isChecked == true,
                 )
             }
-            saveVerticalLayoutSwitch?.setOnCheckedChangeListener { _, _ ->
-                updateSaveItemLimitSliderEnabled()
+            fun updateLinkItemLimitSliderEnabled() {
+                setViewTreeEnabled(
+                    linkItemLimitSlider.row,
+                    linkItemLimitToggleSwitch?.isChecked == true,
+                )
+            }
+            if (saveItemLimitToggleSwitch === linkItemLimitToggleSwitch) {
+                saveItemLimitToggleSwitch?.setOnCheckedChangeListener { _, _ ->
+                    updateSaveItemLimitSliderEnabled()
+                    updateLinkItemLimitSliderEnabled()
+                }
+            } else {
+                saveItemLimitToggleSwitch?.setOnCheckedChangeListener { _, _ ->
+                    updateSaveItemLimitSliderEnabled()
+                }
+                linkItemLimitToggleSwitch?.setOnCheckedChangeListener { _, _ ->
+                    updateLinkItemLimitSliderEnabled()
+                }
             }
             updateSaveItemLimitSliderEnabled()
+            updateLinkItemLimitSliderEnabled()
 
             val dialog = AlertDialog.Builder(context, SettingsDialogWindows.themeFor(context))
                 .setTitle(UiText.Settings.HOME_CUSTOMIZE_DIALOG_TITLE)
@@ -414,11 +515,15 @@ internal object PageCustomizeSettingsDialogs {
                     isChecked = { key -> switchesByKey[key]?.isChecked == true },
                     recentItemLimit = recentItemLimitSlider.getValue(),
                     saveItemLimit = saveItemLimitSlider.getValue(),
+                    linkItemLimit = linkItemLimitSlider.getValue(),
+                    topBarLockMode = selectedTopBarLockMode,
                 ).apply()
             }
+            onTopBarLockModeChanged = persistValues
             SettingsSwitchRows.observeChanges(rowsByKey.values, persistValues)
             recentItemLimitSlider.setOnValueChanged(persistValues)
             saveItemLimitSlider.setOnValueChanged(persistValues)
+            linkItemLimitSlider.setOnValueChanged(persistValues)
             SettingsDialogWindows.showStableSubDialog(dialog, density, LOG_TAG)
         } catch (t: Throwable) {
             XposedCompat.logW("$LOG_TAG showHome failed: ${t.message}")
@@ -552,6 +657,77 @@ internal object PageCustomizeSettingsDialogs {
         } catch (t: Throwable) {
             XposedCompat.logW("$LOG_TAG showMyPage failed: ${t.message}")
         }
+    }
+
+    private class BinaryHighlightSelectorRow(
+        val row: LinearLayout,
+    )
+
+    /** 左右排布、高亮选中态的双选项分段控件，跟随宿主主题实时重绘。 */
+    private fun createBinaryHighlightSelectorRow(
+        context: Context,
+        padding: Int,
+        leftLabel: String,
+        leftValue: String,
+        rightLabel: String,
+        rightValue: String,
+        initialValue: String,
+        onSelected: (String) -> Unit,
+    ): BinaryHighlightSelectorRow {
+        val density = context.resources.displayMetrics.density
+        var currentValue = initialValue
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, (4 * density).toInt(), 0, (padding * 0.6f).toInt())
+        }
+
+        val buttons = mutableListOf<Pair<String, android.widget.TextView>>()
+        fun styleOption(view: android.widget.TextView, selected: Boolean, tokens: com.xiyunmn.puredupan.hook.ui.UiStyle.Tokens) {
+            val strokePx = ((if (selected) 1.5f else 1f) * density).toInt().coerceAtLeast(1)
+            view.background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 10f * density
+                setColor(if (selected) tokens.accentSoft else tokens.surfaceAlt)
+                setStroke(strokePx, if (selected) tokens.accent else tokens.divider)
+            }
+            view.setTextColor(if (selected) tokens.accent else tokens.textSecondary)
+            view.typeface = if (selected) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+        }
+
+        fun repaintAll() {
+            val tokens = com.xiyunmn.puredupan.hook.ui.UiStyle.tokens(context)
+            buttons.forEach { (value, button) ->
+                styleOption(button, value == currentValue, tokens)
+            }
+        }
+
+        listOf(leftLabel to leftValue, rightLabel to rightValue).forEachIndexed { index, (label, value) ->
+            val optionView = android.widget.TextView(context).apply {
+                text = label
+                textSize = 14f
+                gravity = android.view.Gravity.CENTER
+                includeFontPadding = false
+                isClickable = true
+                isFocusable = true
+                com.xiyunmn.puredupan.hook.ui.UiStyle.bindTheme(this) { tokens ->
+                    styleOption(this, value == currentValue, tokens)
+                }
+                setOnClickListener {
+                    if (currentValue != value) {
+                        currentValue = value
+                        repaintAll()
+                        onSelected(value)
+                    }
+                }
+            }
+            buttons += value to optionView
+            row.addView(
+                optionView,
+                LinearLayout.LayoutParams(0, (44 * density).toInt(), 1f).apply {
+                    if (index > 0) marginStart = (8 * density).toInt()
+                },
+            )
+        }
+        return BinaryHighlightSelectorRow(row)
     }
 
     private fun createDialogRoot(context: Context, padding: Int): LinearLayout {

@@ -2,6 +2,7 @@ package com.xiyunmn.puredupan.hook.plan
 
 import com.xiyunmn.puredupan.hook.config.SettingsSnapshot
 import com.xiyunmn.puredupan.hook.config.model.FeatureKeys
+import com.xiyunmn.puredupan.hook.host.HomeUiMode
 import com.xiyunmn.puredupan.hook.host.HostProfile
 
 internal object HookInstallPlanner {
@@ -17,8 +18,9 @@ internal object HookInstallPlanner {
         host: HostProfile,
         processName: String,
         settings: SettingsSnapshot,
+        homeUiMode: HomeUiMode = HomeUiMode.LEGACY_HOME25,
     ): HookInstallPlan {
-        val hostContext = HookPlanHostContext.from(host, processName)
+        val hostContext = HookPlanHostContext.from(host, processName, homeUiMode)
         val context = PlanContext(hostContext)
         val derived = deriveSettings(context, settings)
         val entries = HostHookCatalogs.forHost(hostContext)
@@ -66,10 +68,15 @@ internal object HookInstallPlanner {
                     enabled(FeatureKeys.KEY_HIDE_HOME_SEARCH_PLACEHOLDER, settings.isHomeSearchPlaceholderHidden) ||
                     enabled(FeatureKeys.KEY_HIDE_HOME_SEARCH_AIGC_ICON, settings.isHomeSearchAigcIconHidden) ||
                     enabled(FeatureKeys.KEY_HIDE_HOME_TOOLBAR, settings.isHomeToolbarHidden) ||
+                    enabled(FeatureKeys.KEY_HOME_TOP_BAR_LOCK_ENABLED, settings.isHomeTopBarLockEnabled) ||
                     enabled(FeatureKeys.KEY_HIDE_HOME_RECOMMEND_SECTION, settings.isHomeRecommendSectionHidden) ||
                     enabled(FeatureKeys.KEY_HIDE_HOME_MEMORIES_SECTION, settings.isHomeMemoriesSectionHidden) ||
                     enabled(FeatureKeys.KEY_HIDE_HOME_SAVE_SECTION, settings.isHomeSaveSectionHidden) ||
                     enabled(FeatureKeys.KEY_HIDE_HOME_RECENT_SECTION, settings.isHomeRecentSectionHidden) ||
+                    enabled(FeatureKeys.KEY_HIDE_HOME_RECENT_SAVE_CARD, settings.isHomeRecentSaveCardHidden) ||
+                    enabled(FeatureKeys.KEY_HIDE_HOME_INSPIRATION_SECTION, settings.isHomeInspirationSectionHidden) ||
+                    enabled(FeatureKeys.KEY_DISABLE_HOME_PULL_UP_KUKUAI, settings.isHomePullUpKukuaiDisabled) ||
+                    enabled(FeatureKeys.KEY_DISABLE_HOME_PULL_DOWN_REFRESH, settings.isHomePullDownRefreshDisabled) ||
                     enabled(
                         FeatureKeys.KEY_HOME_RECENT_ITEM_LIMIT_ENABLED,
                         settings.isHomeRecentItemLimitEnabled,
@@ -77,6 +84,14 @@ internal object HookInstallPlanner {
                     enabled(
                         FeatureKeys.KEY_HOME_SAVE_VERTICAL_LAYOUT,
                         settings.isHomeSaveVerticalLayoutEnabled,
+                    ) ||
+                    enabled(
+                        FeatureKeys.KEY_HOME_SAVE_ITEM_LIMIT_ENABLED,
+                        settings.isHomeSaveItemLimitEnabled,
+                    ) ||
+                    enabled(
+                        FeatureKeys.KEY_HOME_LINK_ITEM_LIMIT_ENABLED,
+                        settings.isHomeLinkItemLimitEnabled,
                     ),
             hasFilePageCustomizeOption =
                 enabled(

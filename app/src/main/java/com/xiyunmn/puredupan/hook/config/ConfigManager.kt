@@ -84,14 +84,25 @@ object ConfigManager {
     const val KEY_HIDE_HOME_SEARCH_PLACEHOLDER = FeatureKeys.KEY_HIDE_HOME_SEARCH_PLACEHOLDER
     const val KEY_HIDE_HOME_SEARCH_AIGC_ICON = FeatureKeys.KEY_HIDE_HOME_SEARCH_AIGC_ICON
     const val KEY_HIDE_HOME_TOOLBAR = FeatureKeys.KEY_HIDE_HOME_TOOLBAR
+    const val KEY_HOME_TOP_BAR_LOCK_ENABLED = FeatureKeys.KEY_HOME_TOP_BAR_LOCK_ENABLED
+    const val KEY_HOME_TOP_BAR_LOCK_MODE = FeatureKeys.KEY_HOME_TOP_BAR_LOCK_MODE
+    const val HOME_TOP_BAR_LOCK_MODE_COMPACT = FeatureKeys.HOME_TOP_BAR_LOCK_MODE_COMPACT
+    const val HOME_TOP_BAR_LOCK_MODE_EXPANDED = FeatureKeys.HOME_TOP_BAR_LOCK_MODE_EXPANDED
     const val KEY_HIDE_HOME_RECOMMEND_SECTION = FeatureKeys.KEY_HIDE_HOME_RECOMMEND_SECTION
     const val KEY_HIDE_HOME_MEMORIES_SECTION = FeatureKeys.KEY_HIDE_HOME_MEMORIES_SECTION
     const val KEY_HIDE_HOME_SAVE_SECTION = FeatureKeys.KEY_HIDE_HOME_SAVE_SECTION
     const val KEY_HIDE_HOME_RECENT_SECTION = FeatureKeys.KEY_HIDE_HOME_RECENT_SECTION
+    const val KEY_HIDE_HOME_RECENT_SAVE_CARD = FeatureKeys.KEY_HIDE_HOME_RECENT_SAVE_CARD
+    const val KEY_HIDE_HOME_INSPIRATION_SECTION = FeatureKeys.KEY_HIDE_HOME_INSPIRATION_SECTION
+    const val KEY_DISABLE_HOME_PULL_UP_KUKUAI = FeatureKeys.KEY_DISABLE_HOME_PULL_UP_KUKUAI
+    const val KEY_DISABLE_HOME_PULL_DOWN_REFRESH = FeatureKeys.KEY_DISABLE_HOME_PULL_DOWN_REFRESH
     const val KEY_HOME_RECENT_ITEM_LIMIT_ENABLED = FeatureKeys.KEY_HOME_RECENT_ITEM_LIMIT_ENABLED
     const val KEY_HOME_RECENT_ITEM_LIMIT = FeatureKeys.KEY_HOME_RECENT_ITEM_LIMIT
     const val KEY_HOME_SAVE_VERTICAL_LAYOUT = FeatureKeys.KEY_HOME_SAVE_VERTICAL_LAYOUT
+    const val KEY_HOME_SAVE_ITEM_LIMIT_ENABLED = FeatureKeys.KEY_HOME_SAVE_ITEM_LIMIT_ENABLED
     const val KEY_HOME_SAVE_ITEM_LIMIT = FeatureKeys.KEY_HOME_SAVE_ITEM_LIMIT
+    const val KEY_HOME_LINK_ITEM_LIMIT_ENABLED = FeatureKeys.KEY_HOME_LINK_ITEM_LIMIT_ENABLED
+    const val KEY_HOME_LINK_ITEM_LIMIT = FeatureKeys.KEY_HOME_LINK_ITEM_LIMIT
     const val KEY_FILE_PAGE_CUSTOMIZE = FeatureKeys.KEY_FILE_PAGE_CUSTOMIZE
     const val KEY_HIDE_FILE_PAGE_BOTTOM_SAFETY_TIP = FeatureKeys.KEY_HIDE_FILE_PAGE_BOTTOM_SAFETY_TIP
     const val KEY_DOWNLOAD_PAGE_CUSTOMIZE = FeatureKeys.KEY_DOWNLOAD_PAGE_CUSTOMIZE
@@ -230,15 +241,24 @@ object ConfigManager {
     val isHomeSearchPlaceholderHidden: Boolean get() = settingsSnapshot.isHomeSearchPlaceholderHidden
     val isHomeSearchAigcIconHidden: Boolean get() = settingsSnapshot.isHomeSearchAigcIconHidden
     val isHomeToolbarHidden: Boolean get() = settingsSnapshot.isHomeToolbarHidden
+    val isHomeTopBarLockEnabled: Boolean get() = settingsSnapshot.isHomeTopBarLockEnabled
+    val homeTopBarLockMode: String get() = settingsSnapshot.homeTopBarLockMode
     val isHomeRecommendSectionHidden: Boolean get() = settingsSnapshot.isHomeRecommendSectionHidden
     val isHomeMemoriesSectionHidden: Boolean get() = settingsSnapshot.isHomeMemoriesSectionHidden
     val isHomeSaveSectionHidden: Boolean get() = settingsSnapshot.isHomeSaveSectionHidden
     val isHomeRecentSectionHidden: Boolean get() = settingsSnapshot.isHomeRecentSectionHidden
+    val isHomeRecentSaveCardHidden: Boolean get() = settingsSnapshot.isHomeRecentSaveCardHidden
+    val isHomeInspirationSectionHidden: Boolean get() = settingsSnapshot.isHomeInspirationSectionHidden
+    val isHomePullUpKukuaiDisabled: Boolean get() = settingsSnapshot.isHomePullUpKukuaiDisabled
+    val isHomePullDownRefreshDisabled: Boolean get() = settingsSnapshot.isHomePullDownRefreshDisabled
     val isHomeRecentItemLimitEnabled: Boolean get() = settingsSnapshot.isHomeRecentItemLimitEnabled
     val homeRecentItemLimit: Int get() = settingsSnapshot.homeRecentItemLimit
     val isHomeSaveVerticalLayoutEnabled: Boolean
         get() = settingsSnapshot.isHomeSaveVerticalLayoutEnabled
+    val isHomeSaveItemLimitEnabled: Boolean get() = settingsSnapshot.isHomeSaveItemLimitEnabled
     val homeSaveItemLimit: Int get() = settingsSnapshot.homeSaveItemLimit
+    val isHomeLinkItemLimitEnabled: Boolean get() = settingsSnapshot.isHomeLinkItemLimitEnabled
+    val homeLinkItemLimit: Int get() = settingsSnapshot.homeLinkItemLimit
     val isFilePageCustomizeEnabled: Boolean get() = settingsSnapshot.isFilePageCustomizeEnabled
     val isFilePageBottomSafetyTipHidden: Boolean get() = settingsSnapshot.isFilePageBottomSafetyTipHidden
     val isDownloadPageCustomizeEnabled: Boolean get() = settingsSnapshot.isDownloadPageCustomizeEnabled
@@ -381,7 +401,7 @@ object ConfigManager {
                 moduleStatePrefsProvider = { context -> getModuleStatePrefs(context) },
             )
             applyFeatureAvailabilityInternal(
-                ConfigHostRuntime.featureStatusMapForPackage(appCtx.packageName),
+                ConfigHostRuntime.featureStatusMapFor(appCtx),
             )
             ensureUserSettingsVersion(p)
 
@@ -406,6 +426,11 @@ object ConfigManager {
 
     fun readHomeTopPromotionHidden(p: SharedPreferences): Boolean {
         return p.getBoolean(KEY_HIDE_HOME_TOP_PROMOTION, false)
+    }
+
+    fun normalizeHomeTopBarLockMode(value: String?): String = when (value) {
+        HOME_TOP_BAR_LOCK_MODE_EXPANDED -> HOME_TOP_BAR_LOCK_MODE_EXPANDED
+        else -> HOME_TOP_BAR_LOCK_MODE_COMPACT
     }
 
     private fun replaceSettingsSnapshot(snapshot: SettingsSnapshot) {
@@ -561,7 +586,20 @@ object ConfigManager {
         fun popupBoolean(key: String): Boolean = popupBlockEnabled && featureBoolean(key)
         val homeRecentItemLimitEnabled = featureBoolean(KEY_HOME_RECENT_ITEM_LIMIT_ENABLED, false)
         val homeRecentItemLimit = featureInt(KEY_HOME_RECENT_ITEM_LIMIT, 3).coerceIn(1, 10)
+        val homeSaveItemLimitEnabled = featureBoolean(KEY_HOME_SAVE_ITEM_LIMIT_ENABLED, false)
         val homeSaveItemLimit = featureInt(KEY_HOME_SAVE_ITEM_LIMIT, 3).coerceIn(1, 10)
+        val homeLinkItemLimitEnabled = featureBoolean(KEY_HOME_LINK_ITEM_LIMIT_ENABLED, false)
+        val homeLinkItemLimit = (
+            if (isFeatureAvailable(KEY_HOME_LINK_ITEM_LIMIT)) {
+                if (p.contains(KEY_HOME_LINK_ITEM_LIMIT)) {
+                    p.getInt(KEY_HOME_LINK_ITEM_LIMIT, 3)
+                } else {
+                    p.getInt(KEY_HOME_SAVE_ITEM_LIMIT, 3)
+                }
+            } else {
+                3
+            }
+            ).coerceIn(1, 10)
         val memberCardBackgroundReplaced = featureBoolean(KEY_REPLACE_MEMBER_CARD_BACKGROUND)
         val memberCardBackgroundDimLightPercent =
             featureInt(KEY_MEMBER_CARD_BACKGROUND_DIM_LIGHT_PERCENT, 0).coerceIn(0, 100)
@@ -596,12 +634,19 @@ object ConfigManager {
                 featureBoolean(KEY_HIDE_HOME_SEARCH_PLACEHOLDER, false) ||
                 featureBoolean(KEY_HIDE_HOME_SEARCH_AIGC_ICON, false) ||
                 featureBoolean(KEY_HIDE_HOME_TOOLBAR, false) ||
+                featureBoolean(KEY_HOME_TOP_BAR_LOCK_ENABLED, false) ||
                 featureBoolean(KEY_HIDE_HOME_RECOMMEND_SECTION, false) ||
                 featureBoolean(KEY_HIDE_HOME_MEMORIES_SECTION, false) ||
                 featureBoolean(KEY_HIDE_HOME_SAVE_SECTION, false) ||
                 featureBoolean(KEY_HIDE_HOME_RECENT_SECTION, false) ||
+                featureBoolean(KEY_HIDE_HOME_RECENT_SAVE_CARD, false) ||
+                featureBoolean(KEY_HIDE_HOME_INSPIRATION_SECTION, false) ||
+                featureBoolean(KEY_DISABLE_HOME_PULL_UP_KUKUAI, false) ||
+                featureBoolean(KEY_DISABLE_HOME_PULL_DOWN_REFRESH, false) ||
                 homeRecentItemLimitEnabled ||
-                featureBoolean(KEY_HOME_SAVE_VERTICAL_LAYOUT, false)
+                featureBoolean(KEY_HOME_SAVE_VERTICAL_LAYOUT, false) ||
+                homeSaveItemLimitEnabled ||
+                homeLinkItemLimitEnabled
         val hasFilePageOptionEnabled =
             featureBoolean(KEY_HIDE_FILE_PAGE_BOTTOM_SAFETY_TIP, false) ||
                 featureBoolean(KEY_BLOCK_ALBUM_BACKUP_BAR, false) ||
@@ -691,14 +736,29 @@ object ConfigManager {
             isHomeSearchPlaceholderHidden = featureBoolean(KEY_HIDE_HOME_SEARCH_PLACEHOLDER, false),
             isHomeSearchAigcIconHidden = featureBoolean(KEY_HIDE_HOME_SEARCH_AIGC_ICON, false),
             isHomeToolbarHidden = featureBoolean(KEY_HIDE_HOME_TOOLBAR, false),
+            isHomeTopBarLockEnabled = featureBoolean(KEY_HOME_TOP_BAR_LOCK_ENABLED, false),
+            homeTopBarLockMode = normalizeHomeTopBarLockMode(
+                if (isFeatureAvailable(KEY_HOME_TOP_BAR_LOCK_MODE)) {
+                    p.getString(KEY_HOME_TOP_BAR_LOCK_MODE, HOME_TOP_BAR_LOCK_MODE_COMPACT)
+                } else {
+                    HOME_TOP_BAR_LOCK_MODE_COMPACT
+                },
+            ),
             isHomeRecommendSectionHidden = featureBoolean(KEY_HIDE_HOME_RECOMMEND_SECTION, false),
             isHomeMemoriesSectionHidden = featureBoolean(KEY_HIDE_HOME_MEMORIES_SECTION, false),
             isHomeSaveSectionHidden = featureBoolean(KEY_HIDE_HOME_SAVE_SECTION, false),
             isHomeRecentSectionHidden = featureBoolean(KEY_HIDE_HOME_RECENT_SECTION, false),
+            isHomeRecentSaveCardHidden = featureBoolean(KEY_HIDE_HOME_RECENT_SAVE_CARD, false),
+            isHomeInspirationSectionHidden = featureBoolean(KEY_HIDE_HOME_INSPIRATION_SECTION, false),
+            isHomePullUpKukuaiDisabled = featureBoolean(KEY_DISABLE_HOME_PULL_UP_KUKUAI, false),
+            isHomePullDownRefreshDisabled = featureBoolean(KEY_DISABLE_HOME_PULL_DOWN_REFRESH, false),
             isHomeRecentItemLimitEnabled = homeRecentItemLimitEnabled,
             homeRecentItemLimit = homeRecentItemLimit,
             isHomeSaveVerticalLayoutEnabled = featureBoolean(KEY_HOME_SAVE_VERTICAL_LAYOUT, false),
+            isHomeSaveItemLimitEnabled = homeSaveItemLimitEnabled,
             homeSaveItemLimit = homeSaveItemLimit,
+            isHomeLinkItemLimitEnabled = homeLinkItemLimitEnabled,
+            homeLinkItemLimit = homeLinkItemLimit,
             isFilePageCustomizeEnabled = featureBoolean(KEY_FILE_PAGE_CUSTOMIZE, hasFilePageOptionEnabled),
             isFilePageBottomSafetyTipHidden = featureBoolean(KEY_HIDE_FILE_PAGE_BOTTOM_SAFETY_TIP, false),
             isDownloadPageCustomizeEnabled = featureBoolean(KEY_DOWNLOAD_PAGE_CUSTOMIZE, hasDownloadPageOptionEnabled),

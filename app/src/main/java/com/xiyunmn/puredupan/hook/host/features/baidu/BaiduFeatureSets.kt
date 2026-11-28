@@ -156,6 +156,7 @@ internal object BaiduFeatureSets {
         FeatureKeys.KEY_HOME_RECENT_ITEM_LIMIT,
         FeatureKeys.KEY_HOME_SAVE_VERTICAL_LAYOUT,
         FeatureKeys.KEY_HOME_SAVE_ITEM_LIMIT,
+        FeatureKeys.KEY_HOME_LINK_ITEM_LIMIT,
         FeatureKeys.KEY_HIDE_HOME_TOOLBAR,
     )
 
@@ -311,6 +312,14 @@ internal object BaiduFeatureSets {
 
     private val baiduDomesticHomeCustomize = listOf(
         FeatureKeys.KEY_HIDE_HOME_SEARCH_AIGC_ICON,
+        FeatureKeys.KEY_HOME_TOP_BAR_LOCK_ENABLED,
+        FeatureKeys.KEY_HOME_TOP_BAR_LOCK_MODE,
+        FeatureKeys.KEY_HIDE_HOME_RECENT_SAVE_CARD,
+        FeatureKeys.KEY_HIDE_HOME_INSPIRATION_SECTION,
+        FeatureKeys.KEY_DISABLE_HOME_PULL_UP_KUKUAI,
+        FeatureKeys.KEY_DISABLE_HOME_PULL_DOWN_REFRESH,
+        FeatureKeys.KEY_HOME_SAVE_ITEM_LIMIT_ENABLED,
+        FeatureKeys.KEY_HOME_LINK_ITEM_LIMIT_ENABLED,
     )
 
     private val baiduIntlSearchPageCustomize = listOf(

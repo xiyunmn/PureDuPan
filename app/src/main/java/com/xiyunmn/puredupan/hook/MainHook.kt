@@ -13,6 +13,7 @@ import com.xiyunmn.puredupan.hook.dexkit.DexKitCacheWarmUp
 import com.xiyunmn.puredupan.hook.dexkit.DexKitCompat
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.startup.StartupSplashDrawable
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.storage.StorageRedirectHook
+import com.xiyunmn.puredupan.hook.host.HomeUiModeRuntime
 import com.xiyunmn.puredupan.hook.host.HostPackages
 import com.xiyunmn.puredupan.hook.plan.HookInstaller
 import com.xiyunmn.puredupan.hook.runtime.HostLoadRuntime
@@ -21,6 +22,7 @@ import com.xiyunmn.puredupan.hook.runtime.HostResourceCleanup
 import com.xiyunmn.puredupan.hook.runtime.HotReloadFailures
 import com.xiyunmn.puredupan.hook.runtime.ModuleLifetime
 import com.xiyunmn.puredupan.hook.runtime.ThemeResourceCleanup
+import com.xiyunmn.puredupan.hook.symbols.baidu.shared.BaiduHome26HookPoints
 import com.xiyunmn.puredupan.hook.ui.settings.SettingsReloadCleanup
 import com.xiyunmn.puredupan.hook.ui.UiText
 import io.github.libxposed.api.XposedModule
@@ -34,6 +36,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 class MainHook : XposedModule() {
     private val attachHookInstalled = AtomicBoolean(false)
+    private val homeModeObserverInstalled = AtomicBoolean(false)
     @Volatile private var application: Application? = null
     @Volatile private var hostClassLoader: ClassLoader? = null
     @Volatile private var initialized = false
@@ -97,8 +100,38 @@ class MainHook : XposedModule() {
         ModuleLifetime.hostClassLoader = cl
         XposedCompat.setCurrentPackageName(session.packageName)
         HookSettings.initialize(app)
+        installHomeUiModeObserverIfNeeded(app, session, cl)
         installPostAttachPlan(session, cl)
         initialized = true
+    }
+
+    private fun installHomeUiModeObserverIfNeeded(app: Application, session: HostLoadSession, cl: ClassLoader) {
+        if (processName != session.packageName) return
+        if (!HomeUiModeRuntime.hasHome26Support(cl)) return
+        if (!homeModeObserverInstalled.compareAndSet(false, true)) return
+        runCatching {
+            val homeActivityClass = XposedCompat.findClassOrNull(BaiduHome26HookPoints.HOME_ACTIVITY, cl) ?: run {
+                homeModeObserverInstalled.set(false)
+                return
+            }
+            val method = XposedCompat.findMethodOrNull(homeActivityClass, "initHomePageSwitch") ?: run {
+                homeModeObserverInstalled.set(false)
+                return
+            }
+            hook(method).setId("MainHook:home-ui-mode-observe").intercept { chain ->
+                if (!ModuleLifetime.isRetiring) {
+                    val activity = chain.thisObject as? Context
+                    if (activity != null && HomeUiModeRuntime.observeFromHomeActivity(activity, cl)) {
+                        HookSettings.refreshFeatureAvailability(app)
+                        installPostAttachPlan(session, cl)
+                    }
+                }
+                chain.proceed()
+            }
+        }.onFailure { error ->
+            homeModeObserverInstalled.set(false)
+            XposedCompat.logW("[MainHook] home ui mode observer install failed: ${error.message}")
+        }
     }
 
     override fun onHotReloading(param: HotReloadingParam): Boolean {
@@ -228,7 +261,11 @@ class MainHook : XposedModule() {
 
     private fun installPostAttachPlan(session: HostLoadSession, cl: ClassLoader) {
         if (ModuleLifetime.isRetiring) return
-        HookInstaller.install(session.postAttachPlan(processName, HookSettings.settingsSnapshot()), cl)
+        val homeUiMode = HomeUiModeRuntime.currentMode(application, cl)
+        HookInstaller.install(
+            session.postAttachPlan(processName, HookSettings.settingsSnapshot(), homeUiMode),
+            cl,
+        )
     }
 
     private fun reloadLog(message: String, priority: Int = Log.INFO) {
