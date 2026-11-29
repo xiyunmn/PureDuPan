@@ -26,6 +26,8 @@ internal object Home25SaveCardData {
     private val publishingSavedHistory = ThreadLocal<Any?>()
     private val saveHistorySessions =
         Collections.synchronizedMap(WeakHashMap<Any, SavedHistorySession>())
+    private val subscriptionObserverUids =
+        Collections.synchronizedMap(WeakHashMap<Any, String>())
 
     private class SavedHistorySession(val uid: String, val itemClass: Class<*>) {
         var request = SavedHistoryRetryState()
@@ -44,6 +46,7 @@ internal object Home25SaveCardData {
 
     fun disposeForReload() {
         saveHistorySessions.clear()
+        subscriptionObserverUids.clear()
         subscriptionItemsForCall.remove()
         publishingSavedHistory.remove()
     }
@@ -207,6 +210,22 @@ internal object Home25SaveCardData {
                 ".ui.viewmodels.NewHomeSaveCardViewModel",
                 ".logic.model.UpdatedDataInfo",
             )?.let { XposedCompat.findClassOrNull(it, cl) }
+            observerClass.declaredConstructors.forEach { ctor ->
+                ctor.isAccessible = true
+                mod.hook(ctor).setId("HomeCustomizeHook:hookSaveCardUpdateObservers:ctor:${observerClass.name}")
+                    .intercept { chain ->
+                        val result = chain.proceed()
+                        if (!ModuleLifetime.isRetiring) {
+                            chain.thisObject?.let { observer ->
+                                runCatching { HomeSavedHistoryClient.resolveUid(cl) }.getOrNull()?.let { uid ->
+                                    subscriptionObserverUids[observer] = uid
+                                }
+                            }
+                        }
+                        result
+                    }
+                count++
+            }
             observerClass.declaredMethods.filter { method ->
                 method.name == "onChanged" &&
                     !method.isBridge &&
@@ -217,8 +236,9 @@ internal object Home25SaveCardData {
                 mod.hook(method).setId("HomeCustomizeHook:hookSaveCardUpdateObservers:method").intercept { chain ->
                     if (ModuleLifetime.isRetiring) return@intercept chain.proceed()
                     val previous = subscriptionItemsForCall.get()
+                    val requestUid = chain.thisObject?.let { subscriptionObserverUids.remove(it) }
                     val items = if (isSavedHistoryExpansionEnabled()) {
-                        readSubscriptionResponse(chain.args.firstOrNull(), cl, linkItemClass)
+                        readSubscriptionResponse(chain.args.firstOrNull(), cl, linkItemClass, requestUid)
                     } else null
                     subscriptionItemsForCall.set(items?.let { stateClass to it })
                     try {
@@ -234,9 +254,16 @@ internal object Home25SaveCardData {
         return count
     }
 
-    private fun readSubscriptionResponse(result: Any?, cl: ClassLoader, linkItemClass: Class<*>?): List<*>? {
+    private fun readSubscriptionResponse(
+        result: Any?,
+        cl: ClassLoader,
+        linkItemClass: Class<*>?,
+        requestUid: String?,
+    ): List<*>? {
         if (result == null) return null
         return runCatching {
+            val currentUid = runCatching { HomeSavedHistoryClient.resolveUid(cl) }.getOrNull()
+            if (requestUid != null && currentUid != requestUid) return null
             val response = invokeNoArg(result, "getData") ?: return null
             val info = invokeNoArg(response, "getData") ?: return null
             val source = invokeNoArg(info, "getData") as? List<*> ?: return null
@@ -244,12 +271,13 @@ internal object Home25SaveCardData {
                 val status = invokeNoArg(item, "getStatus") as? Number
                 status?.toInt() == 0
             }.take(SavedHistorySnapshotRules.MAX_ITEMS)
-            runCatching {
-                val uid = HomeSavedHistoryClient.resolveUid(cl)
-                if (valid.isNotEmpty()) {
-                    HomeSavedHistoryCache.writeSubscriptions(uid, valid.first().javaClass, valid)
-                } else if (linkItemClass != null) {
-                    HomeSavedHistoryCache.clearSubscriptions(uid, linkItemClass)
+            if (requestUid != null && requestUid == currentUid) {
+                runCatching {
+                    if (valid.isNotEmpty()) {
+                        HomeSavedHistoryCache.writeSubscriptions(requestUid, valid.first().javaClass, valid)
+                    } else if (linkItemClass != null) {
+                        HomeSavedHistoryCache.clearSubscriptions(requestUid, linkItemClass)
+                    }
                 }
             }
             valid.takeIf { it.isNotEmpty() }?.take(effectiveLinkLimit())
@@ -328,7 +356,10 @@ internal object Home25SaveCardData {
             val vmRef = WeakReference(viewModel)
             HomeSavedHistoryCache.readSubscriptionsAsync(session.uid, itemClass) { cached ->
                 val vm = vmRef.get() ?: return@readSubscriptionsAsync
-                if (cached.isNullOrEmpty() || !isSavedHistoryExpansionEnabled() || saveHistorySessions[vm] !== session) {
+                val currentUid = runCatching { HomeSavedHistoryClient.resolveUid(cl) }.getOrNull()
+                if (cached.isNullOrEmpty() || !isSavedHistoryExpansionEnabled() ||
+                    saveHistorySessions[vm] !== session || currentUid != session.uid
+                ) {
                     return@readSubscriptionsAsync
                 }
                 publishCachedSubscriptions(vm, cached.take(effectiveLinkLimit()))
@@ -424,7 +455,7 @@ internal object Home25SaveCardData {
         if (ModuleLifetime.isRetiring || !isSavedHistoryExpansionEnabled()) return
         runCatching {
             val session = savedHistorySession(viewModel, cl)
-            ensureSavedCachePreloaded(viewModel, session)
+            ensureSavedCachePreloaded(viewModel, cl, session)
             val now = System.currentTimeMillis()
             val (requestState, delayMillis) = synchronized(session) {
                 if (refresh && now - session.lastRefreshAtMs >= HomeSavedHistoryClient.IDLE_REFRESH_COOLDOWN_MS && (
@@ -446,7 +477,7 @@ internal object Home25SaveCardData {
         }
     }
 
-    private fun ensureSavedCachePreloaded(viewModel: Any, session: SavedHistorySession) {
+    private fun ensureSavedCachePreloaded(viewModel: Any, cl: ClassLoader, session: SavedHistorySession) {
         val immediate = synchronized(session) {
             if (session.diskLoadStarted) {
                 val cached = session.items
@@ -465,7 +496,10 @@ internal object Home25SaveCardData {
         val vmRef = WeakReference(viewModel)
         HomeSavedHistoryCache.readAsync(session.uid, session.itemClass) { loaded ->
             val vm = vmRef.get() ?: return@readAsync
-            if (loaded.isNullOrEmpty() || !isSavedHistoryExpansionEnabled() || saveHistorySessions[vm] !== session) {
+            val currentUid = runCatching { HomeSavedHistoryClient.resolveUid(cl) }.getOrNull()
+            if (loaded.isNullOrEmpty() || !isSavedHistoryExpansionEnabled() ||
+                saveHistorySessions[vm] !== session || currentUid != session.uid
+            ) {
                 return@readAsync
             }
             val expanded = synchronized(session) {
@@ -672,7 +706,7 @@ internal object Home25SaveCardData {
             if (!HomeSaveCardBindingResolver.isUiState(current.javaClass)) return
             val currentSaveList = readSaveCardStateListOrNull(current, ".SavedDataInfo")
             if (currentSaveList == saveList) return
-            val hasMore = readSaveCardHasMore(current) ?: return
+            val hasMore = if (saveList.isEmpty()) false else (readSaveCardHasMore(current) ?: return)
             val setList = HomeSaveCardBindingResolver.listWriter(viewModel.javaClass) ?: return
             val previous = publishingSavedHistory.get()
             publishingSavedHistory.set(viewModel)

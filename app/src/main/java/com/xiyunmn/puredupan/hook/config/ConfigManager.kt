@@ -397,8 +397,11 @@ object ConfigManager {
             )
             val featureStatusMap = ConfigHostRuntime.featureStatusMapFor(appCtx)
             applyFeatureAvailabilityInternal(featureStatusMap)
-            val supportedKeys = featureStatusMap.filterValues { it.isSupported() }.keys
-            UserSettingsMigration.ensure(p, supportedKeys)
+            // 配置结构迁移按宿主包级完整支持集合执行，避免首页模式尚未确认时漏掉另一模式的旧配置。
+            val migrationSupportedKeys = ConfigHostRuntime.featureStatusMapForPackage(appCtx.packageName)
+                .filterValues { it.isSupported() }
+                .keys
+            UserSettingsMigration.ensure(p, migrationSupportedKeys)
 
             val snapshot = refreshUserSettingsSnapshot(p)
             StartupSplashSettingsSync.publish(appCtx, snapshot.isAdaptiveStartupSplashEnabled)

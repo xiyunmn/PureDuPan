@@ -28,6 +28,11 @@ internal object SavedHistorySnapshotRules {
     fun <T> refreshed(
         nativeItems: List<T>, fresh: List<T>, limit: Int, nativeUnchanged: Boolean, identity: (T) -> Any?,
     ): List<T>? {
+        val clampedLimit = limit.coerceIn(1, MAX_ITEMS)
+        if (fresh.isEmpty()) {
+            // 服务端确认返回空列表且原生未变时，回退至当前原生数据（原生也为空则清空过时缓存展示）。
+            return if (nativeUnchanged) nativeItems.take(clampedLimit) else null
+        }
         extend(nativeItems, fresh, limit, identity)?.let { return it }
         // 请求期间原生数据已变化时，丢弃旧网络结果。
         return if (nativeUnchanged) extend(fresh, fresh, limit, identity) else null

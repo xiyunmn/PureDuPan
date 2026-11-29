@@ -91,11 +91,13 @@ internal object HomeUiModeRuntime {
         }
         val appContext = context?.applicationContext ?: context
         // 优先直接从宿主 PublicRepository 读取已持久化的 AB 快照，不依赖 BaseApplication.mContext。
+        // 宿主 HomeAbResolver.loadPinned() 仅对实验组（group > 0）整进程锁定，对照组仍交由实时 AB 判定。
         if (appContext != null) {
             readPersistedSnapshot(appContext, cl)?.let { isHome26 ->
-                val mode = if (isHome26) HomeUiMode.HOME26 else HomeUiMode.LEGACY_HOME25
-                writeModuleStateMode(appContext, mode)
-                return mode to true
+                if (isHome26) {
+                    writeModuleStateMode(appContext, HomeUiMode.HOME26)
+                    return HomeUiMode.HOME26 to true
+                }
             }
         }
         // 若宿主 AB 实验已就绪，读取实时判定；否则回退模块持久化模式并待 HomeActivity 二次核验。
