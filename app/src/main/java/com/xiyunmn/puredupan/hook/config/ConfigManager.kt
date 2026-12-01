@@ -18,6 +18,7 @@ object ConfigManager {
         FeatureKeys.KEY_MY_PAGE_CONTENT_AUTO_FOLLOW_MEMBER_CARD,
         FeatureKeys.KEY_MY_PAGE_CONTENT_MANUAL_OFFSET,
         FeatureKeys.KEY_MY_PAGE_CONTENT_OFFSET_Y_DP,
+        FeatureKeys.KEY_MEMBER_CARD_CUSTOMIZE,
         FeatureKeys.KEY_MEMBER_CARD_SIZE_ADJUST,
         FeatureKeys.KEY_MEMBER_CARD_SIZE_HEIGHT_DP,
     )
@@ -467,6 +468,7 @@ object ConfigManager {
     }
 
     private fun invalidateContentPositionCache(context: Context?) {
+        com.xiyunmn.puredupan.hook.config.runtime.HookSettings.clearContentPositionMemoryCache()
         val appCtx = context ?: return
         getModuleStatePrefs(appCtx).edit()
             .remove(KEY_MY_PAGE_CONTENT_POSITION_CACHE_SIGNATURE)

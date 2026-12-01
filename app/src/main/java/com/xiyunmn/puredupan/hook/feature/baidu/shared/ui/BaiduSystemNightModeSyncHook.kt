@@ -854,10 +854,7 @@ internal class BaiduSystemNightModeSyncHook(
 
     private fun pulseDecor(activity: Activity) {
         try {
-            activity.window?.decorView?.apply {
-                requestLayout()
-                invalidate()
-            }
+            activity.window?.decorView?.invalidate()
         } catch (t: Throwable) {
             logD("pulseDecor failed: ${t.message}")
         }

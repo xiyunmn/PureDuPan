@@ -131,6 +131,7 @@ internal object AboutMeBottomContentPositionHook {
     private fun schedulePositionApply(root: View) {
         if (ModuleLifetime.isRetiring) return
         positionRoots[root] = true
+        findActivity(root.context)?.let { calibratedRoots[it] = WeakReference(root) }
         val snapshot = HookSettings.settingsSnapshot()
         if (snapshot.isMyPageContentAutoFollowMemberCardEnabled) {
             hookNativeHeightRefresh(root.context.classLoader)
@@ -167,15 +168,27 @@ internal object AboutMeBottomContentPositionHook {
             if (method in installedHeightRefreshMethods) continue
             mod.hook(method).setId("AboutMeBottomContentPositionHook:hookNativeHeightRefresh:method").intercept { chain ->
                 if (ModuleLifetime.isRetiring) return@intercept chain.proceed()
-                val result = chain.proceed()
                 val activity = chain.thisObject as? Activity
                 val root = activity?.let { calibratedRoots[it]?.get() }
+                val headerBefore = root?.let { currentRoot ->
+                    findScrollView(currentRoot)?.let { scroll -> findCollapsingHeader(currentRoot, scroll) }
+                }
+                val heightBefore = headerBefore?.layoutParams?.height
+                val result = chain.proceed()
                 val snapshot = HookSettings.settingsSnapshot()
                 if (
-                    root?.isAttachedToWindow == true && isEnabled(snapshot) &&
+                    activity != null && !activity.isFinishing && !activity.isDestroyed &&
+                    root != null && isEnabled(snapshot) &&
                     snapshot.isMyPageContentAutoFollowMemberCardEnabled
                 ) {
-                    // 宿主布局尚未重测时沿用原始基准，避免重复响应累积偏移。
+                    // 后台 Tab 换肤也会触发 initTopUi 重置头部高度，此处不要求 isAttachedToWindow。
+                    // 仅当宿主本次确实写入了新的正数基准高度时更新基准，既防累积偏移又跟随卡片形态变化。
+                    if (headerBefore != null) {
+                        val heightAfter = headerBefore.layoutParams?.height
+                        if (heightAfter != null && heightAfter > 0 && heightAfter != heightBefore) {
+                            headerLayoutCache[headerBefore] = HeaderLayoutCache(heightAfter)
+                        }
+                    }
                     applyPosition(root, "native-height-refresh", allowCalibration = true)
                 }
                 result
@@ -292,10 +305,12 @@ internal object AboutMeBottomContentPositionHook {
         if (params.height != targetHeight) {
             params.height = targetHeight
             header.layoutParams = params
-            header.requestLayout()
-            (header.parent as? View)?.requestLayout()
-            scrollView.requestLayout()
-            (root.rootView ?: root).requestLayout()
+            if (root.isAttachedToWindow) {
+                header.requestLayout()
+                (header.parent as? View)?.requestLayout()
+                scrollView.requestLayout()
+                (root.rootView ?: root).requestLayout()
+            }
         }
         XposedCompat.logD(
             "[$TAG] native collapsing height applied: ${cached.baseHeight}->$targetHeight",
@@ -351,6 +366,7 @@ internal object AboutMeBottomContentPositionHook {
         val packageName = view.context?.packageName.orEmpty()
         return if (snapshot.isMyPageContentAutoFollowMemberCardEnabled) {
             val defaultHeightPx = view.context?.let(HookSettings::recordedMemberCardDefaultHeightPx) ?: 0
+            val sizeAdjusted = isEffectiveMemberCardSizeAdjusted(snapshot)
             listOf(
                 CACHE_SCHEMA_VERSION,
                 packageName,
@@ -359,8 +375,8 @@ internal object AboutMeBottomContentPositionHook {
                 BuildConfig.VERSION_CODE,
                 density.toBits(),
                 "auto",
-                snapshot.isMemberCardSizeAdjusted,
-                snapshot.memberCardHeightDp,
+                sizeAdjusted,
+                if (sizeAdjusted) snapshot.memberCardHeightDp else 0,
                 defaultHeightPx,
             ).joinToString(":")
         } else {
@@ -395,7 +411,7 @@ internal object AboutMeBottomContentPositionHook {
         snapshot: SettingsSnapshot,
         density: Float,
     ): Int? {
-        if (!snapshot.isMemberCardSizeAdjusted || snapshot.memberCardHeightDp <= 0) return 0
+        if (!isEffectiveMemberCardSizeAdjusted(snapshot) || snapshot.memberCardHeightDp <= 0) return 0
         val context = view.context ?: return 0
         val defaultHeightPx = HookSettings.recordedMemberCardDefaultHeightPx(context)
         if (defaultHeightPx <= 0) {
@@ -406,6 +422,10 @@ internal object AboutMeBottomContentPositionHook {
         val minOffsetPx = dpToPx(MIN_OFFSET_DP, density)
         val maxOffsetPx = dpToPx(MAX_OFFSET_DP, density)
         return (targetHeightPx - defaultHeightPx).coerceIn(minOffsetPx, maxOffsetPx)
+    }
+
+    private fun isEffectiveMemberCardSizeAdjusted(snapshot: SettingsSnapshot): Boolean {
+        return snapshot.isMemberCardCustomizeEnabled && snapshot.isMemberCardSizeAdjusted
     }
 
     private fun findScrollView(root: View): View? {

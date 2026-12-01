@@ -376,12 +376,14 @@ internal object Home26SaveCardData {
     }
 
     private fun ensureSavedCachePreloaded(viewModel: Any, cl: ClassLoader, session: SavedHistorySession) {
+        var shouldReadDisk = false
         val immediate = synchronized(session) {
             if (session.diskLoadStarted) {
                 val cached = session.items
                 if (!cached.isNullOrEmpty() && session.nativeItems.isEmpty()) cached else null
             } else {
                 session.diskLoadStarted = true
+                shouldReadDisk = session.items == null
                 null
             }
         }
@@ -389,8 +391,7 @@ internal object Home26SaveCardData {
             publishSavedHistory(viewModel, immediate.take(effectiveSaveLimit()))
             return
         }
-        val alreadyLoaded = synchronized(session) { session.items != null }
-        if (alreadyLoaded) return
+        if (!shouldReadDisk) return
         val vmRef = WeakReference(viewModel)
         HomeSavedHistoryCache.readAsync(session.uid, session.itemClass) { loaded ->
             val vm = vmRef.get() ?: return@readAsync
@@ -401,7 +402,8 @@ internal object Home26SaveCardData {
                 return@readAsync
             }
             val expanded = synchronized(session) {
-                if (session.items == null) session.items = loaded
+                if (session.items != null) return@synchronized null
+                session.items = loaded
                 HomeSavedHistoryCache.extend(session.nativeItems, loaded, effectiveSaveLimit())
             }
             if (expanded != null) publishSavedHistory(vm, expanded)

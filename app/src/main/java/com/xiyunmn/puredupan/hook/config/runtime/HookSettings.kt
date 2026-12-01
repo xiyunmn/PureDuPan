@@ -140,6 +140,10 @@ internal object HookSettings {
         ).also { contentPositionMemoryCache = it }
     }
 
+    fun clearContentPositionMemoryCache() {
+        contentPositionMemoryCache = null
+    }
+
     fun recordContentPositionCache(context: Context, cache: ContentPositionCache) {
         contentPositionMemoryCache = cache
         ConfigManager.getModuleStatePrefs(context)

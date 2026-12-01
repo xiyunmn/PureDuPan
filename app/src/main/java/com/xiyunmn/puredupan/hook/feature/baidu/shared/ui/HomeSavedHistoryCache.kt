@@ -30,6 +30,7 @@ internal object HomeSavedHistoryCache {
     private val codecs = mutableMapOf<ClassLoader, JsonCodec>()
     private val identityFields = mutableMapOf<Class<*>, Pair<Field, Field?>>()
     private val memoryCache = mutableMapOf<String, List<Any>>()
+    private val keyGenerations = mutableMapOf<String, Long>()
 
     private class JsonCodec(cl: ClassLoader) {
         private val type = requireNotNull(XposedCompat.findClassOrNull(BaiduHomeCardHookPoints.GSON, cl))
@@ -51,7 +52,10 @@ internal object HomeSavedHistoryCache {
         worker.shutdown()
         synchronized(codecs) { codecs.clear() }
         synchronized(identityFields) { identityFields.clear() }
-        synchronized(memoryCache) { memoryCache.clear() }
+        synchronized(memoryCache) {
+            memoryCache.clear()
+            keyGenerations.clear()
+        }
     }
 
     fun convert(source: Any, target: Class<*>): Any? = runCatching {
@@ -67,25 +71,39 @@ internal object HomeSavedHistoryCache {
 
     fun readAsync(uid: String, itemClass: Class<*>, onLoaded: (List<Any>?) -> Unit) {
         if (ModuleLifetime.isRetiring) return
-        readMemory(uid, itemClass)?.let { cached ->
+        val cacheKey = memoryKey(SAVE_KEY, uid, itemClass)
+        val (cached, generation) = synchronized(memoryCache) {
+            memoryCache[cacheKey] to (keyGenerations[cacheKey] ?: 0L)
+        }
+        if (cached != null) {
             dispatchMainIfActive { onLoaded(cached) }
             return
         }
         submitBackground {
-            val loaded = readFromDisk(SAVE_KEY, uid, itemClass, validateSavedIdentity = true)
-            postMainIfActive { onLoaded(loaded) }
+            val loaded = readFromDisk(SAVE_KEY, uid, itemClass, cacheKey, generation, validateSavedIdentity = true)
+            postMainIfActive {
+                val stillCurrent = synchronized(memoryCache) { (keyGenerations[cacheKey] ?: 0L) == generation }
+                onLoaded(if (stillCurrent) loaded else null)
+            }
         }
     }
 
     fun readSubscriptionsAsync(uid: String, itemClass: Class<*>, onLoaded: (List<Any>?) -> Unit) {
         if (ModuleLifetime.isRetiring) return
-        readSubscriptionsMemory(uid, itemClass)?.let { cached ->
+        val cacheKey = memoryKey(LINK_KEY, uid, itemClass)
+        val (cached, generation) = synchronized(memoryCache) {
+            memoryCache[cacheKey] to (keyGenerations[cacheKey] ?: 0L)
+        }
+        if (cached != null) {
             dispatchMainIfActive { onLoaded(cached) }
             return
         }
         submitBackground {
-            val loaded = readFromDisk(LINK_KEY, uid, itemClass, validateSavedIdentity = false)
-            postMainIfActive { onLoaded(loaded) }
+            val loaded = readFromDisk(LINK_KEY, uid, itemClass, cacheKey, generation, validateSavedIdentity = false)
+            postMainIfActive {
+                val stillCurrent = synchronized(memoryCache) { (keyGenerations[cacheKey] ?: 0L) == generation }
+                onLoaded(if (stillCurrent) loaded else null)
+            }
         }
     }
 
@@ -118,6 +136,8 @@ internal object HomeSavedHistoryCache {
         prefKey: String,
         uid: String,
         itemClass: Class<*>,
+        cacheKey: String,
+        expectedGeneration: Long,
         validateSavedIdentity: Boolean,
     ): List<Any>? = runCatching {
         val context = HookSettings.appContext() ?: return null
@@ -142,7 +162,10 @@ internal object HomeSavedHistoryCache {
             list
         }
         if (validated != null) {
-            synchronized(memoryCache) { memoryCache[memoryKey(prefKey, uid, itemClass)] = validated }
+            synchronized(memoryCache) {
+                if ((keyGenerations[cacheKey] ?: 0L) != expectedGeneration) return null
+                memoryCache[cacheKey] = validated
+            }
         }
         validated
     }.getOrNull()
@@ -153,7 +176,11 @@ internal object HomeSavedHistoryCache {
         val version = hostVersion()
         val snapshot = items.take(SavedHistorySnapshotRules.MAX_ITEMS)
         if (snapshot.isEmpty()) return
-        synchronized(memoryCache) { memoryCache[memoryKey(prefKey, uid, itemClass)] = snapshot }
+        val cacheKey = memoryKey(prefKey, uid, itemClass)
+        synchronized(memoryCache) {
+            keyGenerations[cacheKey] = (keyGenerations[cacheKey] ?: 0L) + 1L
+            memoryCache[cacheKey] = snapshot
+        }
         submitBackground {
             runCatching {
                 val raw = JSONObject()
@@ -169,7 +196,11 @@ internal object HomeSavedHistoryCache {
     }
 
     private fun clearSnapshot(prefKey: String, uid: String, itemClass: Class<*>) {
-        synchronized(memoryCache) { memoryCache.remove(memoryKey(prefKey, uid, itemClass)) }
+        val cacheKey = memoryKey(prefKey, uid, itemClass)
+        synchronized(memoryCache) {
+            keyGenerations[cacheKey] = (keyGenerations[cacheKey] ?: 0L) + 1L
+            memoryCache.remove(cacheKey)
+        }
         val context = HookSettings.appContext() ?: return
         val prefs = HookSettings.getModuleStatePrefs(context)
         val expectedOwner = ownerKey(uid)

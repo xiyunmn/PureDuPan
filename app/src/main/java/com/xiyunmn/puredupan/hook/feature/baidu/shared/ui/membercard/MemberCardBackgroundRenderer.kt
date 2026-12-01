@@ -65,11 +65,13 @@ internal class MemberCardBackgroundRenderer(private val logTag: String) {
         val applied = appliedBackgrounds[background]?.takeUnless { it.bitmap.isRecycled }
         val currentBitmap = (background.drawable as? BitmapDrawable)?.bitmap
         if (applied != null && applied.key == key && currentBitmap === applied.bitmap) {
+            synchronized(pendingKeys) { pendingKeys.remove(background) }
             background.alpha = 1f
             background.scaleType = ImageView.ScaleType.FIT_XY
             return
         }
         if (applied != null && applied.key == key) {
+            synchronized(pendingKeys) { pendingKeys.remove(background) }
             background.alpha = 1f
             background.scaleType = ImageView.ScaleType.FIT_XY
             background.setImageBitmap(applied.bitmap)
@@ -116,7 +118,7 @@ internal class MemberCardBackgroundRenderer(private val logTag: String) {
             }
             val posted = ModuleLifetime.postResult(mainHandler) {
                 val target = viewRef.get()
-                if (target == null || !target.isAttachedToWindow || bitmap.isRecycled) {
+                if (target == null) {
                     if (!bitmap.isRecycled) bitmap.recycle()
                     return@postResult
                 }
@@ -125,8 +127,8 @@ internal class MemberCardBackgroundRenderer(private val logTag: String) {
                     if (matched) pendingKeys.remove(target)
                     matched
                 }
-                if (!stillExpected) {
-                    bitmap.recycle()
+                if (!stillExpected || !target.isAttachedToWindow || bitmap.isRecycled) {
+                    if (!bitmap.isRecycled) bitmap.recycle()
                     return@postResult
                 }
                 target.alpha = 1f
@@ -135,8 +137,13 @@ internal class MemberCardBackgroundRenderer(private val logTag: String) {
                 appliedBackgrounds[target] = AppliedBackground(key, bitmap)
                 XposedCompat.logD("[$logTag] member card background replaced")
             }
-            if (!posted && !bitmap.isRecycled) {
-                bitmap.recycle()
+            if (!posted) {
+                synchronized(pendingKeys) {
+                    viewRef.get()?.let { view ->
+                        if (pendingKeys[view] == key) pendingKeys.remove(view)
+                    }
+                }
+                if (!bitmap.isRecycled) bitmap.recycle()
             }
         }
         if (!started) {

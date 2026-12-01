@@ -272,11 +272,10 @@ internal object Home26TopBar {
                     if (ModuleLifetime.isRetiring) return@intercept chain.proceed()
                     val result = chain.proceed()
                     if (isTopBarLockEnabled()) {
-                        val viewRef = WeakReference(chain.thisObject as? ViewGroup)
-                        mainHandler.post {
-                            val view = viewRef.get() ?: return@post
-                            if (!ModuleLifetime.isRetiring && isTopBarLockEnabled()) {
-                                syncMeasuredMetrics(view)
+                        (chain.thisObject as? ViewGroup)?.let { view ->
+                            if (view.isAttachedToWindow) {
+                                installFirstFramePreDrawGuard(view)
+                            } else {
                                 applyTopBarLockState(view)
                             }
                         }

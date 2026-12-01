@@ -167,9 +167,10 @@ internal object Home26SaveCardRendering {
             if (itemHeight <= 0) return false
             val pager = saveCardPagerView(card) ?: return false
             val clamped = count.coerceIn(1, limit)
-            XposedCompat.findMethodOrNull(
+            val setPageHeight = XposedCompat.findMethodOrNull(
                 pager.javaClass, "setPageHeight", Int::class.javaPrimitiveType!!, Int::class.javaPrimitiveType!!,
-            )?.invoke(pager, page, itemHeight * clamped) ?: return false
+            ) ?: return false
+            setPageHeight.invoke(pager, page, itemHeight * clamped)
             true
         }.getOrDefault(false)
     }
