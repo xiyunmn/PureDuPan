@@ -14,7 +14,6 @@ import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.xiyunmn.puredupan.hook.BuildConfig
@@ -39,7 +38,7 @@ internal object DeviceFingerprintDialog {
     ) {
         try {
             val density = context.resources.displayMetrics.density
-            val contentPadding = (16 * density).toInt()
+            val padding = (24 * density).toInt()
             val publicJson = buildPublicDeviceFingerprintJson(context)
             var currentJson = publicJson
             var privateJson: String? = null
@@ -50,8 +49,11 @@ internal object DeviceFingerprintDialog {
                 typeface = Typeface.DEFAULT_BOLD
                 UiStyle.bindTheme(this) { tokens -> setTextColor(tokens.warning) }
                 includeFontPadding = false
+                setLineSpacing(1.5f * density, 1f)
                 visibility = View.GONE
-                setPadding(contentPadding, contentPadding, contentPadding, 0)
+            }
+            val divider = View(context).apply {
+                UiStyle.bindTheme(this) { tokens -> setBackgroundColor(tokens.divider) }
             }
             val content = TextView(context).apply {
                 text = publicJson
@@ -61,19 +63,35 @@ internal object DeviceFingerprintDialog {
                 setTextIsSelectable(true)
                 includeFontPadding = true
                 setLineSpacing(1.5f * density, 1f)
-                setPadding(contentPadding, contentPadding, contentPadding, contentPadding / 2)
+                setPadding(padding, (14 * density).toInt(), padding, (8 * density).toInt())
             }
-            val scrollView = ScrollView(context).apply {
-                addView(content)
-            }
+            val scrollView = SettingsDialogLayout.createDialogScrollContainer(context, content)
             val contentRoot = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(privacyWarning)
+                addView(
+                    privacyWarning,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply {
+                        setMargins(padding, (2 * density).toInt(), padding, (14 * density).toInt())
+                    },
+                )
+                addView(
+                    divider,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        density.toInt().coerceAtLeast(1),
+                    ).apply {
+                        setMargins(padding, 0, padding, 0)
+                    },
+                )
                 addView(
                     scrollView,
                     LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT,
+                        1f,
                     ),
                 )
             }

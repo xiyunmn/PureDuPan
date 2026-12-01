@@ -243,7 +243,6 @@ internal object SettingsDebugActions {
                 .create()
             SettingsDialogWindows.showStableSubDialog(
                 dialog, context.resources.displayMetrics.density, "[SettingsDebugActions]",
-                maxWidthDp = 360f, horizontalMarginDp = 28f,
             )
         } catch (t: Throwable) {
             Toast.makeText(context, UiText.Settings.CLEAR_LOGS_FAILED, Toast.LENGTH_SHORT).show()
@@ -272,7 +271,6 @@ internal object SettingsDebugActions {
                 .create()
             SettingsDialogWindows.showStableSubDialog(
                 dialog, context.resources.displayMetrics.density, "[SettingsDebugActions]",
-                maxWidthDp = 360f, horizontalMarginDp = 28f,
             )
         } catch (t: Throwable) {
             Toast.makeText(context, UiText.Settings.RESET_MODULE_SETTINGS_FAILED, Toast.LENGTH_SHORT).show()

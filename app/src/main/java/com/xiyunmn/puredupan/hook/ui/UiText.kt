@@ -1,4 +1,4 @@
-﻿package com.xiyunmn.puredupan.hook.ui
+package com.xiyunmn.puredupan.hook.ui
 
 object UiText {
     object Settings {
@@ -224,7 +224,7 @@ object UiText {
         const val REMOVE_MEMBER_CARD_CLICK_LABEL = "移除卡片点击跳转"
         const val REMOVE_MEMBER_CARD_CLICK_DESC = "移除点击会员卡片跳转「我的会员/续费」的点击事件"
         const val VIEW_MEMBER_CARD_BACKGROUND_ON_CLICK_LABEL = "长按卡片查看背景图片"
-        const val VIEW_MEMBER_CARD_BACKGROUND_ON_CLICK_DESC = "长按会员卡片查看当前自定义背景图片；需先选择并启用会员卡背景，可独立移除点击跳转"
+        const val VIEW_MEMBER_CARD_BACKGROUND_ON_CLICK_DESC = "长按会员卡片查看当前自定义背景图片；需先选择并启用会员卡背景"
         const val MEMBER_CARD_CUSTOMIZE_DESC = "调整会员卡片背景、尺寸和点击行为，隐藏指定内容"
         const val REPLACE_BOTTOM_AI_LABEL = "底栏AI替换为「会员」"
         const val REPLACE_BOTTOM_AI_DESC = "将底部导航栏的AI入口替换为「会员」"
