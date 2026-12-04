@@ -77,7 +77,7 @@ internal object AdaptiveStartupSplashHook {
                 XposedCompat.log("[$TAG] launch background hooks INSTALLED: $name")
             }.onFailure { XposedCompat.logW("[$TAG] install failed for $name: ${it.message}") }
         }
-        if (BaiduFeatureRuntime.isDomesticFamilyHost(context)) hookDomesticMainWindow(cl)
+        hookMainWindow(cl)
     }
 
     private fun updateLaunchContent(activity: Activity, contentId: Int) {
@@ -94,7 +94,7 @@ internal object AdaptiveStartupSplashHook {
         }
     }
 
-    private fun hookDomesticMainWindow(cl: ClassLoader) {
+    private fun hookMainWindow(cl: ClassLoader) {
         val module = XposedCompat.module ?: return
         val name = BaiduFeatureRuntime.currentMainActivityClassName() ?: return
         runCatching {

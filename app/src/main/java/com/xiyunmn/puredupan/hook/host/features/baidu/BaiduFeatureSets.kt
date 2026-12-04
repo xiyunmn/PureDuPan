@@ -339,7 +339,6 @@ internal object BaiduFeatureSets {
     )
 
     private val baiduIntlThemeCustomize = listOf(
-        FeatureKeys.KEY_FOLLOW_SYSTEM_NIGHT_MODE,
         FeatureKeys.KEY_UNLOCK_VIDEO_SPEED,
         FeatureKeys.KEY_UNLOCK_VIDEO_QUALITY,
     )

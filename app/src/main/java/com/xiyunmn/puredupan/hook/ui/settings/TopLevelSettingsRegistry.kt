@@ -133,7 +133,7 @@ internal object TopLevelSettingsRegistry {
 
     val uiSpecs: List<TopLevelSwitchSpec> = emptyList()
 
-    fun themeSpecs(isIntlHost: Boolean): List<TopLevelSwitchSpec> = buildList {
+    fun themeSpecs(): List<TopLevelSwitchSpec> = buildList {
         add(
             TopLevelSwitchSpec(
                 SettingsUserState.KEY_ADAPTIVE_STARTUP_SPLASH,
@@ -145,11 +145,7 @@ internal object TopLevelSettingsRegistry {
             TopLevelSwitchSpec(
                 SettingsUserState.KEY_FOLLOW_SYSTEM_NIGHT_MODE,
                 UiText.Settings.FOLLOW_SYSTEM_NIGHT_MODE_LABEL,
-                if (isIntlHost) {
-                    UiText.Settings.FOLLOW_SYSTEM_NIGHT_MODE_INTL_DESC
-                } else {
-                    UiText.Settings.FOLLOW_SYSTEM_NIGHT_MODE_DESC
-                },
+                UiText.Settings.FOLLOW_SYSTEM_NIGHT_MODE_DESC,
             )
         )
         add(

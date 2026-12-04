@@ -248,8 +248,6 @@ object UiText {
         const val OPEN_WITH_MISSING_FILE = "文件或文件夹尚未下载，或已被移除"
         const val OPEN_WITH_FAILED = "无法打开所选文件或文件夹"
         const val FOLLOW_SYSTEM_NIGHT_MODE_DESC = "接管宿主换肤机制，使宿主界面主题与系统主题实时同步"
-        const val FOLLOW_SYSTEM_NIGHT_MODE_INTL_DESC =
-            "DexKit 解析成功后生效\n使宿主界面主题与系统主题实时同步"
         const val AUTO_DAILY_SIGN_IN_LABEL = "自动签到"
         const val AUTO_DAILY_SIGN_IN_RISK_HINT = "可能导致设备或账号风控，谨慎启用"
         const val AUTO_DAILY_SIGN_IN_DESC = "$AUTO_DAILY_SIGN_IN_RISK_HINT\n启动后自动尝试一次签到"

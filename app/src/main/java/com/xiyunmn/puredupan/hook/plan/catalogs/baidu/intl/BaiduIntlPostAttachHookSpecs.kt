@@ -19,7 +19,6 @@ import com.xiyunmn.puredupan.hook.feature.baidu.intl.startup.IntlLaunchHandoffOp
 import com.xiyunmn.puredupan.hook.feature.baidu.intl.startup.hotstart.IntlHotStartSplashRemoveHook
 import com.xiyunmn.puredupan.hook.feature.baidu.intl.ui.IntlAlbumBackupBarBlockHook
 import com.xiyunmn.puredupan.hook.feature.baidu.intl.ui.IntlRenewButtonHideHook
-import com.xiyunmn.puredupan.hook.feature.baidu.intl.ui.SystemNightModeSyncHook
 import com.xiyunmn.puredupan.hook.feature.baidu.intl.ui.entry.IntlAboutMeModuleEntryHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.entry.HomeTitleBarModuleEntryHook
 import com.xiyunmn.puredupan.hook.feature.baidu.intl.ui.membercard.IntlMemberCardCustomizeHook
@@ -121,12 +120,6 @@ internal object BaiduIntlPostAttachHookSpecs {
     )
 
     val theme = listOf(
-        HookSpec("IntlSystemNightModeSyncHook", { context, settings, _ ->
-            context.isMain &&
-                settings.isFollowSystemNightModeEnabled
-        }, featureKey = FeatureKeys.KEY_FOLLOW_SYSTEM_NIGHT_MODE) { cl ->
-            SystemNightModeSyncHook.hook(cl)
-        },
         HookSpec("BaiduVideoSpeedUnlockHook", { context, settings, _ ->
             context.isMain && settings.isVideoSpeedUnlockEnabled
         }, featureKey = FeatureKeys.KEY_UNLOCK_VIDEO_SPEED) { cl ->

@@ -13,7 +13,6 @@ import com.xiyunmn.puredupan.hook.feature.baidu.intl.performance.IntlOfflinePack
 import com.xiyunmn.puredupan.hook.feature.baidu.intl.performance.IntlStoryDouyinInitBlockHook
 import com.xiyunmn.puredupan.hook.feature.baidu.intl.startup.hotstart.IntlHotStartSplashDexKitResolver
 import com.xiyunmn.puredupan.hook.feature.baidu.intl.startup.IntlColdStartSplashDexKitResolver
-import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.BaiduChangeSkinDexKitResolver
 import com.xiyunmn.puredupan.hook.feature.baidu.intl.ui.IntlAlbumBackupBarFactoryDexKitResolver
 import com.xiyunmn.puredupan.hook.feature.baidu.intl.ui.membercard.IntlAboutMeTopFragmentDexKitResolver
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeRecentItemLimitDexKitResolver
@@ -80,12 +79,6 @@ internal object BaiduIntlDexKitTargetRegistry : DexKitTargetRegistry {
             target = "intl offline package WebView client constructors",
             featureKey = FeatureKeys.KEY_BLOCK_INTL_OFFLINE_PACKAGE_INIT,
             feature = "延后 H5 离线包初始化",
-        ),
-        DexKitTargetDescriptor(
-            id = BaiduChangeSkinDexKitResolver.CACHE_ID,
-            target = "intl changeSkin method",
-            featureKey = FeatureKeys.KEY_FOLLOW_SYSTEM_NIGHT_MODE,
-            feature = "夜间模式跟随系统",
         ),
         DexKitTargetDescriptor(
             id = IntlCookieByBdussDexKitResolver.CACHE_ID,
@@ -214,11 +207,6 @@ internal object BaiduIntlDexKitTargetRegistry : DexKitTargetRegistry {
         ) {
             tasks += DexKitWarmUpTask(IntlOfflinePackageClientDexKitResolver.CACHE_ID) {
                 IntlOfflinePackageClientDexKitResolver.resolve(classLoader) != null
-            }
-        }
-        if (available(FeatureKeys.KEY_FOLLOW_SYSTEM_NIGHT_MODE)) {
-            tasks += DexKitWarmUpTask(BaiduChangeSkinDexKitResolver.CACHE_ID) {
-                BaiduChangeSkinDexKitResolver.warmUpDexKitCache(classLoader)
             }
         }
         if (available(FeatureKeys.KEY_AUTO_DAILY_SIGN_IN)) {

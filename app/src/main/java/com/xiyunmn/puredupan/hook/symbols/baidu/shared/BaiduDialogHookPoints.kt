@@ -26,4 +26,5 @@ internal object BaiduDialogHookPoints {
     const val NETDISK_CONTEXT_OPERATION =
         "rubik.generate.context.bd_netdisk_com_baidu_netdisk_test_netdisk.NetdiskContext\$Operation"
     const val PERFORM_APP_STORE_REVIEW_STRATEGY_METHOD = "performAppStoreReviewStrategy"
+    const val PERFORM_APP_STORE_REVIEW_STRATEGY_V2_METHOD = "performAppStoreReviewStrategyV2"
 }

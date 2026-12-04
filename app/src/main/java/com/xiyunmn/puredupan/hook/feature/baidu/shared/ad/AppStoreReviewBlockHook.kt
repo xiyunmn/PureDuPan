@@ -26,12 +26,26 @@ internal object AppStoreReviewBlockHook {
             installed += hookPerformStrategyEntry(
                 cl = cl,
                 className = BaiduDialogHookPoints.NETDISK_CONTEXT_OPERATION,
+                methodName = BaiduDialogHookPoints.PERFORM_APP_STORE_REVIEW_STRATEGY_METHOD,
                 tag = "NetdiskContext.Operation.performAppStoreReviewStrategy",
             )
             installed += hookPerformStrategyEntry(
                 cl = cl,
+                className = BaiduDialogHookPoints.NETDISK_CONTEXT_OPERATION,
+                methodName = BaiduDialogHookPoints.PERFORM_APP_STORE_REVIEW_STRATEGY_V2_METHOD,
+                tag = "NetdiskContext.Operation.performAppStoreReviewStrategyV2",
+            )
+            installed += hookPerformStrategyEntry(
+                cl = cl,
                 className = BaiduDialogHookPoints.OPERATION_APIS_KT,
+                methodName = BaiduDialogHookPoints.PERFORM_APP_STORE_REVIEW_STRATEGY_METHOD,
                 tag = "OperationApisKt.performAppStoreReviewStrategy",
+            )
+            installed += hookPerformStrategyEntry(
+                cl = cl,
+                className = BaiduDialogHookPoints.OPERATION_APIS_KT,
+                methodName = BaiduDialogHookPoints.PERFORM_APP_STORE_REVIEW_STRATEGY_V2_METHOD,
+                tag = "OperationApisKt.performAppStoreReviewStrategyV2",
             )
 
             val strategyClass = XposedCompat.findClassOrNull(
@@ -135,6 +149,7 @@ internal object AppStoreReviewBlockHook {
     private fun hookPerformStrategyEntry(
         cl: ClassLoader,
         className: String,
+        methodName: String,
         tag: String,
     ): Int {
         val clazz = XposedCompat.findClassOrNull(className, cl) ?: run {
@@ -143,7 +158,7 @@ internal object AppStoreReviewBlockHook {
         }
         val method = XposedCompat.findMethodOrNull(
             clazz,
-            BaiduDialogHookPoints.PERFORM_APP_STORE_REVIEW_STRATEGY_METHOD,
+            methodName,
             Activity::class.java,
             JavaList::class.java,
         ) ?: run {
@@ -152,7 +167,7 @@ internal object AppStoreReviewBlockHook {
         }
         method.isAccessible = true
         val mod = XposedCompat.module ?: return 0
-        mod.hook(method).setId("AppStoreReviewBlockHook:hookPerformStrategyEntry:method").intercept { chain ->
+        mod.hook(method).setId("AppStoreReviewBlockHook:hookPerformStrategyEntry:${method.declaringClass.name}:${method.name}").intercept { chain ->
             if (HookSettings.isAppStoreReviewBlocked) {
                 XposedCompat.logD("[AppStoreReviewBlockHook] $tag blocked")
                 HookUtils.getDefaultReturnValue(method.returnType)

@@ -2,7 +2,6 @@ package com.xiyunmn.puredupan.hook.feature.baidu.intl.startup
 
 import android.app.Activity
 import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Build
@@ -16,6 +15,7 @@ import com.xiyunmn.puredupan.hook.config.runtime.HookSettings
 import com.xiyunmn.puredupan.hook.core.HookState
 import com.xiyunmn.puredupan.hook.core.XposedCompat
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.runtime.BaiduFeatureRuntime
+import com.xiyunmn.puredupan.hook.feature.baidu.shared.startup.StartupSplashDrawable
 import com.xiyunmn.puredupan.hook.symbols.baidu.intl.BaiduIntlHookPoints
 
 /** 跳过国际版冷启动广告，并保持两个启动壳之间的窗口衔接。 */
@@ -199,7 +199,10 @@ internal object IntlLaunchHandoffOptimizeHook {
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
         window.statusBarColor = Color.TRANSPARENT
         val decor = window.decorView
-        val lightBackground = isDefaultSkin(activity)
+        val lightBackground = !(
+            HookSettings.settingsSnapshot().isAdaptiveStartupSplashEnabled &&
+                StartupSplashDrawable.isSystemDark()
+            )
         var visibility = visibleBars(decor.systemUiVisibility)
         visibility = if (lightBackground) visibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
             else visibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
@@ -246,12 +249,6 @@ internal object IntlLaunchHandoffOptimizeHook {
 
     private fun isEnabledShell(activity: Activity?): Boolean =
         HookSettings.isIntlSplashStartupAccelerateEnabled && activity?.javaClass?.name in shellNames
-
-    private fun isDefaultSkin(context: Context): Boolean = runCatching {
-        val name = BaiduFeatureRuntime.skinConfigClassNameFor(context) ?: return@runCatching true
-        val method = XposedCompat.findMethodOrNull(name, context.classLoader, "isDefaultSkin", Context::class.java)
-        method?.invoke(null, context) as? Boolean ?: true
-    }.getOrDefault(true)
 
     private fun isShellHandoff(activity: Activity, intent: Intent?): Boolean {
         val component = intent?.component ?: return false

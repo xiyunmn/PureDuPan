@@ -61,7 +61,7 @@ internal object TopLevelSettingsItemsBuilder {
         val themeItems = buildList {
             addAll(
                 topLevelItems(
-                    TopLevelSettingsRegistry.themeSpecs(isIntlHost),
+                    TopLevelSettingsRegistry.themeSpecs(),
                     defaultValues,
                     actionHandlers,
                     texts,
