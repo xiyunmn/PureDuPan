@@ -247,6 +247,10 @@ internal object DexKitCompat {
         successDetail: String? = null,
     ) {
         if (!isTargetResolutionPersistenceAllowed()) return
+        if (ref == null && isNativeUnavailable()) {
+            XposedCompat.logD("[$tag] DexKit negative cache skipped (native unavailable): $resolverId")
+            return
+        }
         val fingerprint = hostFingerprint() ?: return
         val keyPrefix = cacheKeyPrefix(resolverId)
         val prefs = statePrefs() ?: return
@@ -384,6 +388,18 @@ internal object DexKitCompat {
         )
     }
 
+    fun clearTargetStatus(tag: String, resolverId: String) {
+        scanSession.get()?.consumeTargetScanMiss(resolverId)
+        val editor = statePrefs()?.edit() ?: return
+        removeTargetStatus(editor, resolverId)
+        editor.apply()
+        XposedCompat.logD("[$tag] DexKit status cleared: $resolverId")
+    }
+
+    fun isNativeUnavailable(): Boolean = loadState is LoadState.Unavailable
+
+    fun nativeUnavailableReason(): String? = (loadState as? LoadState.Unavailable)?.reason
+
     fun markTargetScanMiss(tag: String, resolverId: String, detail: String?) {
         val normalizedDetail = detail?.takeIf { it.isNotBlank() } ?: "scan produced no match"
         recordTargetScanMissDetail(resolverId, normalizedDetail)
@@ -443,7 +459,7 @@ internal object DexKitCompat {
     /** 每代使用独立路径，避免同一 APK 的原生库仍绑定旧 ClassLoader。 */
     private fun loadReloadLibrary(tag: String): Boolean {
         val context = appContext() ?: return false
-        val apkPath = XposedCompat.module?.moduleApplicationInfo?.sourceDir ?: return false
+        val apkPath = resolveModuleApkPath(context) ?: return false
         var library: File? = null
         return try {
             val target = File.createTempFile("puredupan-dexkit-", ".so", context.codeCacheDir)
@@ -472,6 +488,15 @@ internal object DexKitCompat {
         } finally {
             library?.delete()
         }
+    }
+
+    private fun resolveModuleApkPath(context: Context): String? {
+        val reported = XposedCompat.module?.moduleApplicationInfo?.sourceDir
+        if (!reported.isNullOrBlank() && File(reported).isFile) return reported
+        val livePath = runCatching {
+            context.packageManager.getApplicationInfo(BuildConfig.APPLICATION_ID, 0).sourceDir
+        }.getOrNull()
+        return livePath?.takeIf { it.isNotBlank() && File(it).isFile } ?: reported
     }
 
     private fun loadFromLibraryPath(tag: String): Boolean {

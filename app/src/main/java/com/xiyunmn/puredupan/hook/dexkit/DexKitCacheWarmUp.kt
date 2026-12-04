@@ -286,6 +286,17 @@ internal object DexKitCacheWarmUp {
                         }
                         DexKitCompat.markTargetSuccess("DexKitCacheWarmUp", task.id, detail)
                     }
+                } else if (DexKitCompat.isNativeUnavailable()) {
+                    // DexKit 原生库加载失败时保留未扫描态，避免写入终端失败锁死后续冷启动预热。
+                    if (DexKitCompat.readTargetStatus(task.id)?.state.let { it == null || it == "scanning" }) {
+                        DexKitCompat.clearTargetStatus("DexKitCacheWarmUp", task.id)
+                    } else {
+                        DexKitCompat.consumeTargetScanMissDetail(task.id)
+                    }
+                    XposedCompat.logW(
+                        "[DexKitCacheWarmUp] target deferred (DexKit unavailable): id=${task.id}, " +
+                            (DexKitCompat.nativeUnavailableReason() ?: "native library unavailable"),
+                    )
                 } else if (
                     DexKitCompat.readTargetStatus(task.id)?.state.let { it == null || it == "scanning" }
                 ) {
