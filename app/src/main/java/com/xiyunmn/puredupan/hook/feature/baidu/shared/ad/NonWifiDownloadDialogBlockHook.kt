@@ -7,6 +7,7 @@ import com.xiyunmn.puredupan.hook.config.runtime.HookSettings
 import com.xiyunmn.puredupan.hook.core.HookState
 import com.xiyunmn.puredupan.hook.core.HookUtils
 import com.xiyunmn.puredupan.hook.core.XposedCompat
+import com.xiyunmn.puredupan.hook.runtime.ModuleLifetime
 import com.xiyunmn.puredupan.hook.symbols.baidu.shared.BaiduTransferHookPoints
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
@@ -68,6 +69,7 @@ internal object NonWifiDownloadDialogBlockHook {
                 className = BaiduTransferHookPoints.FLOW_ALERT_DIALOG_MANAGER,
                 tagPrefix = "FlowAlertDialogManager",
             )
+            installed += hookSingleDownloadDialog(cl, listenerClass)
             installed += hookSingkilDialogMethods(cl)
             installed += hookDownloadPushGuide(cl)
             installed += hookDownloadDoneToast(cl)
@@ -220,6 +222,45 @@ internal object NonWifiDownloadDialogBlockHook {
             }
         }
         return 1
+    }
+
+    /** 国内系单条任务的流量确认只通知当前监听器，保留全局网络偏好和其他任务状态。 */
+    private fun hookSingleDownloadDialog(cl: ClassLoader, listenerClass: Class<*>): Int {
+        val mod = XposedCompat.module ?: return 0
+        val show = XposedCompat.findMethodOrNull(
+            BaiduTransferHookPoints.FLOW_ALERT_DIALOG_MANAGER, cl,
+            BaiduTransferHookPoints.SHOW_NON_WIFI_ALERT_DOWNLOAD_BOTTOM_DIALOG_METHOD,
+            listenerClass, Boolean::class.javaPrimitiveType!!,
+        ) ?: return 0
+        val confirm = XposedCompat.findMethodOrNull(
+            listenerClass, BaiduTransferHookPoints.DIALOG_CTR_LISTENER_ON_OK_METHOD,
+        ) ?: return 0
+        if (show.returnType != Void.TYPE || Modifier.isStatic(show.modifiers) ||
+            confirm.returnType != Void.TYPE || Modifier.isStatic(confirm.modifiers)
+        ) return 0
+
+        return runCatching {
+            mod.hook(show).setId("NonWifiDownloadDialogBlockHook:singleDownload").intercept { chain ->
+                val listener = chain.args[0]
+                if (ModuleLifetime.isRetiring || !HookSettings.isNonWifiDownloadDialogBlocked ||
+                    chain.args[1] != true || listener == null
+                ) return@intercept chain.proceed()
+
+                try {
+                    confirm.invoke(listener)
+                } catch (e: InvocationTargetException) {
+                    // 回调已经执行，避免再次确认同一任务。
+                    XposedCompat.logE("[NonWifiDownloadDialogBlockHook] single download failed: ${e.targetException}")
+                } catch (_: IllegalAccessException) {
+                    return@intercept chain.proceed()
+                }
+                null
+            }
+            1
+        }.getOrElse {
+            XposedCompat.logW("[NonWifiDownloadDialogBlockHook] single download hook failed: ${it.message}")
+            0
+        }
     }
 
     private fun hookSingkilDialogMethods(cl: ClassLoader): Int {
