@@ -494,13 +494,16 @@ internal object Home26Feed {
         val feedClass = XposedCompat.findClassOrNull(BaiduHome26HookPoints.HOME26_FEED_FRAGMENT, cl)
             ?: return count
         feedClass.declaredMethods.filter { method ->
-            method.returnType == Void.TYPE && (
-                (method.name == BaiduHomeCardHookPoints.HIDE_FEED_LIST_METHOD &&
-                    method.parameterTypes.size == 2 &&
-                    method.parameterTypes[0] == Boolean::class.javaPrimitiveType) ||
-                    (method.name == "onViewCreated" &&
-                        method.parameterTypes.contentEquals(arrayOf(View::class.java, Bundle::class.java)))
-                )
+            !Modifier.isStatic(method.modifiers) && method.returnType == Void.TYPE && when (method.name) {
+                BaiduHomeCardHookPoints.HIDE_FEED_LIST_METHOD -> {
+                    // 国内 13.39.7 去掉了 ListLoadStatus，三星 13.39.2 仍保留该参数。
+                    val types = method.parameterTypes
+                    types.firstOrNull() == Boolean::class.javaPrimitiveType &&
+                        (types.size == 1 || types.size == 2 && types[1].isEnum)
+                }
+                "onViewCreated" -> method.parameterTypes.contentEquals(arrayOf(View::class.java, Bundle::class.java))
+                else -> false
+            }
         }.forEach { method ->
             method.isAccessible = true
             mod.hook(method).setId("$HOME26_TAG:feed:scrollCompat:${method.name}").intercept { chain ->

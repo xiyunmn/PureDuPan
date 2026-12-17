@@ -54,6 +54,7 @@ internal object Home25Feed {
         val compat = HomeFeedScrollCompat.install(cl) ?: return 0
         scrollCompats += compat
         var count = 1
+        if (BaiduFeatureRuntime.isCurrentIntlHost()) count += compat.hookHeadOnlyScrollRange()
         BaiduFeatureRuntime.currentHomeCustomizeHookPoints().feedFragmentClassNames.distinct().forEach { className ->
             val clazz = XposedCompat.findClassOrNull(className, cl) ?: return@forEach
             val methods = clazz.declaredMethods.filter { method ->

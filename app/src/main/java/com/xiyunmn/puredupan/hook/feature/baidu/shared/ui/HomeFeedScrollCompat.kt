@@ -9,6 +9,7 @@ import com.xiyunmn.puredupan.hook.core.XposedCompat
 import com.xiyunmn.puredupan.hook.symbols.baidu.shared.BaiduHomeCardHookPoints
 import java.lang.reflect.Field
 import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 
 /** 调整首页滚动范围，测量、惯性滚动和嵌套滚动继续交由宿主处理。 */
 internal class HomeFeedScrollCompat private constructor(
@@ -55,6 +56,28 @@ internal class HomeFeedScrollCompat private constructor(
                 XposedCompat.logW("[HomeFeedScrollCompat] native layout contract unavailable: ${it.message}")
                 null
             }
+        }
+    }
+
+    /** 国际版只显示头部卡片时，拖动、惯性滚动和布局回收都直接读取 maxScrollY。 */
+    fun hookHeadOnlyScrollRange(): Int {
+        val mod = XposedCompat.module ?: return 0
+        val maxScroll = XposedCompat.findMethodOrNull(layoutClass, "maxScrollY") ?: return 0
+        if (maxScroll.returnType != Int::class.javaPrimitiveType || Modifier.isStatic(maxScroll.modifiers)) return 0
+        return runCatching {
+            val headOnly = layoutClass.getDeclaredField("isHeadOnlyMode").apply { isAccessible = true }
+            if (headOnly.type != Boolean::class.javaPrimitiveType || Modifier.isStatic(headOnly.modifiers)) return 0
+            mod.hook(maxScroll).setId("HomeFeedScrollCompat:install:maxScrollY").intercept { chain ->
+                if (ModuleLifetime.isRetiring || !headOnly.getBoolean(chain.thisObject)) {
+                    return@intercept chain.proceed()
+                }
+                val frame = contentField.get(chain.thisObject) as? ContentFrame
+                frame?.headOnlyMaxScrollY() ?: chain.proceed()
+            }
+            1
+        }.getOrElse {
+            XposedCompat.logW("[HomeFeedScrollCompat] head-only scroll hook failed: ${it.message}")
+            0
         }
     }
 
@@ -110,14 +133,22 @@ internal class HomeFeedScrollCompat private constructor(
         }
         private val visibleBounds = Rect()
 
+        // 首页内容整体向下平移，容器的布局高度包含底部被父视图裁掉的部分。
+        private fun visibleHeight(): Int? {
+            if (!layout.getGlobalVisibleRect(visibleBounds)) return null
+            return (visibleBounds.height() - layout.paddingTop - layout.paddingBottom).coerceAtLeast(0)
+        }
+
+        fun headOnlyMaxScrollY(): Int? {
+            val viewport = visibleHeight() ?: return null
+            val params = head.layoutParams as? ViewGroup.MarginLayoutParams ?: return null
+            return (head.measuredHeight + params.topMargin + params.bottomMargin - viewport).coerceAtLeast(0)
+        }
+
         fun stickyOffset(original: Int): Int {
-            if (content.visibility == VISIBLE || !layout.getGlobalVisibleRect(visibleBounds)) {
-                return original
-            }
-            // 根据整体平移计算 feed 的可见高度。
-            // 头部沿用原生自然高度测量，包含最近列表和当前标签的完整行。
+            if (content.visibility == VISIBLE) return original
+            val viewport = visibleHeight() ?: return original
             val navHeight = nav?.takeIf { it.visibility != GONE }?.height ?: 0
-            val viewport = visibleBounds.height() - layout.paddingTop - layout.paddingBottom
             return HomeCardLayoutRules.hiddenFeedStickyOffset(head.measuredHeight, viewport, navHeight)
         }
 
