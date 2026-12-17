@@ -4,7 +4,7 @@ plugins {
 
 val majorVersion = 1
 val minorVersion = 5
-val patchVersion = 3
+val patchVersion = 4
 
 val baseVersionName = "$majorVersion.$minorVersion.$patchVersion"
 val gitCommitCount = providers.exec {

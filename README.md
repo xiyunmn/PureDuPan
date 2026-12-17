@@ -11,7 +11,7 @@
 
 PureDuPan 是一个百度网盘 Xposed 净化模块，提供广告屏蔽、页面定制、主题跟随系统、存储路径重定向等功能。
 
-当前版本：`1.5.3`
+当前版本：`1.5.4`
 
 [稳定版下载](https://github.com/Xposed-Modules-Repo/com.xiyunmn.puredupan.hook/releases/latest) · [CI 版下载](https://github.com/xiyunmn/PureDuPan/actions/workflows/build-ci.yml?query=branch%3Amain) · [查看源码](https://github.com/xiyunmn/PureDuPan) · [反馈问题](https://github.com/xiyunmn/PureDuPan/issues)
 
