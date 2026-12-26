@@ -11,7 +11,7 @@
 
 PureDuPan 是一个百度网盘 Xposed 净化模块，提供广告屏蔽、页面定制、主题跟随系统、存储路径重定向等功能。
 
-当前版本：`1.5.4`
+当前版本：`1.5.5`
 
 [稳定版下载](https://github.com/Xposed-Modules-Repo/com.xiyunmn.puredupan.hook/releases/latest) · [CI 版下载](https://github.com/xiyunmn/PureDuPan/actions/workflows/build-ci.yml?query=branch%3Amain) · [查看源码](https://github.com/xiyunmn/PureDuPan) · [反馈问题](https://github.com/xiyunmn/PureDuPan/issues)
 
@@ -84,8 +84,10 @@ PureDuPan 是一个百度网盘 Xposed 净化模块，提供广告屏蔽、页�
 - **内容**：隐藏运营入口、权益项、权益栏、SVIP 等级、SVIP 状态和续费按钮。
 - **交互**：可移除卡片点击跳转；长按卡片可查看自定义背景原图并保存到相册。
 
-### 底栏 Tab
+### 底栏定制
 
+- 开启**悬浮底栏**后，拖动选中的标签即可切换页面。底栏宽度、高度、底部间距和拖动手感均可调整，支持实时预览。
+- Android 13 及以上支持**液态玻璃**，可调节模糊、折射、高光和阴影。较低版本使用半透明底栏。
 - 隐藏指定底栏 Tab，模块会保留至少一项。
 - 国内版、三星版：可隐藏 AIGC、会员入口，也可将底栏 AI 入口替换为会员入口。
 - 国际版：提供首页、文件、共享、我的四项。
@@ -99,10 +101,18 @@ PureDuPan 是一个百度网盘 Xposed 净化模块，提供广告屏蔽、页�
 ### 拓展功能
 
 - **自动签到**：默认关闭，可能存在账号或设备风险。
-- **视频倍速**：解除非会员在线视频倍速入口限制，不伪造会员身份。
-- **视频画质**：放开客户端画质入口，普通 1080P 仍可能受服务端限制。
 - **存储路径重定向**：可为不同宿主选择 SAF 公共下载目录，并按需启用公共根目录保护。
 - **配置备份**：通过“管理模块设置”导出或导入配置。
+
+#### 解锁视频限制
+
+开启总开关后，点击右侧齿轮分别设置以下五项。关闭总开关会保留各项设置。
+
+- **视频倍速**　调整在线视频的播放速度。
+- **视频画质**　开放画质选项，实际可用性取决于服务端限制。
+- **视频音效**　持续使用人声增强、立体环绕等音效。
+- **字幕大小**　保留原有四档，支持用滑条在 8–48 sp 之间微调。
+- **字幕颜色**　可选用预设色，也可在播放器中用色板取色或输入 HEX 色值，实时预览字幕效果。
 
 ### 性能优化
 
@@ -146,5 +156,7 @@ Release 签名通过 Gradle 属性配置：
 
 ## 致谢
 
-- **[ForbidAd4TieBa](https://github.com/aikavvak12una/ForbidAd4TieBa)**：模块结构参考。
-- **[DexKit](https://github.com/LuckyPray/DexKit)**：混淆目标解析。
+- 模块结构与玻璃材质参考了 **[ForbidAd4TieBa](https://github.com/aikavvak12una/ForbidAd4TieBa)**。
+- 混淆目标解析使用 **[DexKit](https://github.com/LuckyPray/DexKit)**。
+- 液态玻璃的折射与动效参考了 **[AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass)**、**[KernelSU](https://github.com/tiann/KernelSU)** 和 **[WeChat-LiquidGlass](https://github.com/liuran001/WeChat-LiquidGlass)**。
+- 高光与重力感应光照参考了 **[miuix-blur](https://github.com/compose-miuix-ui/miuix)**。
