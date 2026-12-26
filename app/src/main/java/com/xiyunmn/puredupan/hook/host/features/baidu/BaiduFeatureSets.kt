@@ -243,6 +243,7 @@ internal object BaiduFeatureSets {
         FeatureKeys.KEY_BLOCK_IN_APP_DIALOG,
         FeatureKeys.KEY_BLOCK_NOTIFICATION_PROMPT,
         FeatureKeys.KEY_BLOCK_SHARE_PUSH_GUIDE,
+        FeatureKeys.KEY_BLOCK_SHARE_GROUP_FEATURE_GUIDE,
         FeatureKeys.KEY_BLOCK_UPDATE_DIALOG,
     ) + domesticSharedMarketingPopups + domesticMarketingPopups
 

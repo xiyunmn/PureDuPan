@@ -74,6 +74,7 @@ object ConfigManager {
     const val KEY_BLOCK_UPDATE_DIALOG = FeatureKeys.KEY_BLOCK_UPDATE_DIALOG
     const val KEY_BLOCK_FULL_SCREEN_BACKUP = FeatureKeys.KEY_BLOCK_FULL_SCREEN_BACKUP
     const val KEY_BLOCK_SHARE_PUSH_GUIDE = FeatureKeys.KEY_BLOCK_SHARE_PUSH_GUIDE
+    const val KEY_BLOCK_SHARE_GROUP_FEATURE_GUIDE = FeatureKeys.KEY_BLOCK_SHARE_GROUP_FEATURE_GUIDE
     const val KEY_BLOCK_APP_STORE_REVIEW = FeatureKeys.KEY_BLOCK_APP_STORE_REVIEW
     const val KEY_BLOCK_NON_WIFI_DOWNLOAD_DIALOG = FeatureKeys.KEY_BLOCK_NON_WIFI_DOWNLOAD_DIALOG
     const val KEY_BLOCK_NOTIFICATION_PROMPT = FeatureKeys.KEY_BLOCK_NOTIFICATION_PROMPT
@@ -232,6 +233,7 @@ object ConfigManager {
     val isUpdateDialogBlocked: Boolean get() = settingsSnapshot.isUpdateDialogBlocked
     val isFullScreenBackupBlocked: Boolean get() = settingsSnapshot.isFullScreenBackupBlocked
     val isSharePushGuideBlocked: Boolean get() = settingsSnapshot.isSharePushGuideBlocked
+    val isShareGroupFeatureGuideBlocked: Boolean get() = settingsSnapshot.isShareGroupFeatureGuideBlocked
     val isAppStoreReviewBlocked: Boolean get() = settingsSnapshot.isAppStoreReviewBlocked
     val isNonWifiDownloadDialogBlocked: Boolean
         get() = settingsSnapshot.isNonWifiDownloadDialogBlocked

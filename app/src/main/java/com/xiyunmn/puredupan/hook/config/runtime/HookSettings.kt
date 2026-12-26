@@ -175,6 +175,9 @@ internal object HookSettings {
     val isSharePushGuideBlocked: Boolean
         get() = ConfigManager.isSharePushGuideBlocked
 
+    val isShareGroupFeatureGuideBlocked: Boolean
+        get() = ConfigManager.isShareGroupFeatureGuideBlocked
+
     val isAppStoreReviewBlocked: Boolean
         get() = ConfigManager.isAppStoreReviewBlocked
 

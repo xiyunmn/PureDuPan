@@ -27,6 +27,8 @@ object UiText {
         const val BLOCK_FULL_SCREEN_BACKUP_DESC = "拦截网盘弹出的全屏图文/视频安全备份引导、SVIP专属图标等页面"
         const val BLOCK_SHARE_PUSH_GUIDE_LABEL = "屏蔽「共享」页面推送提醒"
         const val BLOCK_SHARE_PUSH_GUIDE_DESC = "拦截切换到「共享」页面时弹出的开启推送通知半屏引导对话框"
+        const val BLOCK_SHARE_GROUP_FEATURE_GUIDE_LABEL = "屏蔽「共享」群聊功能引导"
+        const val BLOCK_SHARE_GROUP_FEATURE_GUIDE_DESC = "屏蔽进入「共享」时介绍群聊 @、消息撤回和举报的弹窗"
         const val BLOCK_APP_STORE_REVIEW_LABEL = "屏蔽评分弹窗"
         const val BLOCK_APP_STORE_REVIEW_DESC = "去除切换到「文件」页面时弹出的评分引导弹窗"
         const val BLOCK_NON_WIFI_DOWNLOAD_DIALOG_LABEL = "移除下载弹窗"

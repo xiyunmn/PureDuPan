@@ -214,6 +214,10 @@ internal object SettingsHostTextCatalog {
                 UiText.Settings.BLOCK_SHARE_PUSH_GUIDE_LABEL,
                 UiText.Settings.BLOCK_SHARE_PUSH_GUIDE_DESC,
             ),
+            SettingsUserState.KEY_BLOCK_SHARE_GROUP_FEATURE_GUIDE to text(
+                UiText.Settings.BLOCK_SHARE_GROUP_FEATURE_GUIDE_LABEL,
+                UiText.Settings.BLOCK_SHARE_GROUP_FEATURE_GUIDE_DESC,
+            ),
             SettingsUserState.KEY_BLOCK_APP_STORE_REVIEW to text(
                 UiText.Settings.BLOCK_APP_STORE_REVIEW_LABEL,
                 UiText.Settings.BLOCK_APP_STORE_REVIEW_DESC,

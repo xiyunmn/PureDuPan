@@ -92,6 +92,11 @@ internal object PopupBlockSettingsRegistry {
             UiText.Settings.BLOCK_SHARE_PUSH_GUIDE_LABEL,
             UiText.Settings.BLOCK_SHARE_PUSH_GUIDE_DESC,
         ),
+        PopupBlockSwitchSpec(
+            SettingsUserState.KEY_BLOCK_SHARE_GROUP_FEATURE_GUIDE,
+            UiText.Settings.BLOCK_SHARE_GROUP_FEATURE_GUIDE_LABEL,
+            UiText.Settings.BLOCK_SHARE_GROUP_FEATURE_GUIDE_DESC,
+        ),
     )
 
 }

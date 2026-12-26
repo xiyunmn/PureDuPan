@@ -64,6 +64,7 @@ internal object SettingsSnapshotBuilder {
             isUpdateDialogBlocked = popupBoolean(FeatureKeys.KEY_BLOCK_UPDATE_DIALOG),
             isFullScreenBackupBlocked = popupBoolean(FeatureKeys.KEY_BLOCK_FULL_SCREEN_BACKUP),
             isSharePushGuideBlocked = popupBoolean(FeatureKeys.KEY_BLOCK_SHARE_PUSH_GUIDE),
+            isShareGroupFeatureGuideBlocked = popupBoolean(FeatureKeys.KEY_BLOCK_SHARE_GROUP_FEATURE_GUIDE),
             isAppStoreReviewBlocked = popupBoolean(FeatureKeys.KEY_BLOCK_APP_STORE_REVIEW),
             isNonWifiDownloadDialogBlocked = popupBoolean(FeatureKeys.KEY_BLOCK_NON_WIFI_DOWNLOAD_DIALOG),
             isNotificationPromptBlocked = popupBoolean(FeatureKeys.KEY_BLOCK_NOTIFICATION_PROMPT),

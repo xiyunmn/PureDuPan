@@ -2,6 +2,7 @@ package com.xiyunmn.puredupan.hook.plan.catalogs.baidu.domestic
 
 import com.xiyunmn.puredupan.hook.config.model.FeatureKeys
 import com.xiyunmn.puredupan.hook.feature.baidu.domestic.ad.DomesticNotificationPromptBlockHook
+import com.xiyunmn.puredupan.hook.feature.baidu.domestic.ad.DomesticShareGroupFeatureGuideHook
 import com.xiyunmn.puredupan.hook.feature.baidu.domestic.ad.DomesticSharePushGuideBlockHook
 import com.xiyunmn.puredupan.hook.feature.baidu.domestic.ad.DomesticUpdateDialogBlockHook
 import com.xiyunmn.puredupan.hook.feature.baidu.domestic.performance.DomesticAdSdkInitBlockHook
@@ -200,6 +201,11 @@ internal object BaiduDomesticPostAttachHookSpecs {
                 settings.isSharePushGuideBlocked
         }, featureKey = FeatureKeys.KEY_BLOCK_SHARE_PUSH_GUIDE) { cl ->
             DomesticSharePushGuideBlockHook.hook(cl)
+        },
+        HookSpec("DomesticShareGroupFeatureGuideHook", { context, settings, _ ->
+            context.isMain && settings.isShareGroupFeatureGuideBlocked
+        }, featureKey = FeatureKeys.KEY_BLOCK_SHARE_GROUP_FEATURE_GUIDE) { cl ->
+            DomesticShareGroupFeatureGuideHook.hook(cl)
         },
         HookSpec("AppStoreReviewBlockHook", { context, settings, _ ->
             context.isMain && settings.isAppStoreReviewBlocked

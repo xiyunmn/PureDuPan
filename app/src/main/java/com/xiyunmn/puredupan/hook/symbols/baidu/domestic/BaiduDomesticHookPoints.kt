@@ -1,5 +1,9 @@
 package com.xiyunmn.puredupan.hook.symbols.baidu.domestic
 
+import com.xiyunmn.puredupan.hook.core.XposedCompat
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
+
 /** 国内版与三星版共用的宿主入口符号。 */
 internal object BaiduDomesticHookPoints {
     const val NAVIGATE_ACTIVITY = "com.baidu.netdisk.ui.Navigate"
@@ -42,6 +46,19 @@ internal object BaiduDomesticHookPoints {
         "com.baidu.netdisk.ui.cloudp2p.pushguide.ShareTabPushGuideNormalDialog"
     const val SHARE_TAB_PUSH_GUIDE_ON_CREATE_DIALOG_METHOD = "onCreateDialog"
     const val SHARE_TAB_PUSH_GUIDE_ON_RESUME_METHOD = "onResume"
+
+    private const val SHARE_GROUP_GUIDE_POLICY =
+        "com.baidu.netdisk.ui.cloudp2p.guide.ShareGroupFeatureGuidePolicyKt"
+
+    fun shareGroupGuideDecision(cl: ClassLoader): Method? = try {
+        XposedCompat.findMethodOrNull(
+            SHARE_GROUP_GUIDE_POLICY, cl, "shouldShowShareGroupFeatureGuide",
+            String::class.java, java.lang.Boolean.TYPE,
+        )?.takeIf { Modifier.isStatic(it.modifiers) && it.returnType == java.lang.Boolean.TYPE }
+    } catch (_: LinkageError) {
+        // 可选组件缺少依赖时，其他功能的可用性仍须正常计算。
+        null
+    }
 
     const val AI_CLOUD_TAB_AMIS_KT = "com.baidu.netdisk.main.model.data.tool.AiCloudTabAmisKt"
     const val AI_CLOUD_TAB_AMIS_GET_MODE_METHOD = "getAiCloudTabMode"

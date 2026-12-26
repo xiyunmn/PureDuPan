@@ -29,7 +29,7 @@ internal object HostRuntimeState {
 
     fun featureStatusMapFor(context: Context): Map<String, FeatureAvailabilityStatus> {
         val mode = HomeUiModeRuntime.currentMode(context, context.classLoader)
-        return HostFeatureAvailabilityRegistry.featureStatusMapFor(context.packageName, mode)
+        return HostFeatureAvailabilityRegistry.featureStatusMapFor(context.packageName, mode, context.classLoader)
     }
 
     fun featureStatusMapForPackage(packageName: String): Map<String, FeatureAvailabilityStatus> {

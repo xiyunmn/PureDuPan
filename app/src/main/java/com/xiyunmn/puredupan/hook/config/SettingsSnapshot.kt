@@ -18,6 +18,7 @@ data class SettingsSnapshot(
     val isUpdateDialogBlocked: Boolean = false,
     val isFullScreenBackupBlocked: Boolean = false,
     val isSharePushGuideBlocked: Boolean = false,
+    val isShareGroupFeatureGuideBlocked: Boolean = false,
     val isAppStoreReviewBlocked: Boolean = false,
     val isNonWifiDownloadDialogBlocked: Boolean = false,
     val isNotificationPromptBlocked: Boolean = false,
