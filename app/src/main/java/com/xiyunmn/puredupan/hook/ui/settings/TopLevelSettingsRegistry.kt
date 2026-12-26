@@ -13,6 +13,7 @@ internal enum class TopLevelSettingsAction {
     MY_PAGE_CUSTOMIZE,
     MEMBER_CARD_CUSTOMIZE,
     BOTTOM_BAR_CUSTOMIZE,
+    VIDEO_OPTIONS,
     PERFORMANCE_OPTIMIZE,
     AUTO_DAILY_SIGN_IN_NOW,
     STORAGE_PATH_MANAGEMENT,
@@ -165,25 +166,12 @@ internal object TopLevelSettingsRegistry {
         )
     }
 
-    fun restrictedThemeSpecs(isIntlHost: Boolean): List<TopLevelSwitchSpec> = listOf(
+    val restrictedThemeSpecs = listOf(
         TopLevelSwitchSpec(
-            SettingsUserState.KEY_UNLOCK_VIDEO_SPEED,
-            UiText.Settings.UNLOCK_VIDEO_SPEED_LABEL,
-            if (isIntlHost) {
-                UiText.Settings.UNLOCK_VIDEO_SPEED_INTL_DESC
-            } else {
-                UiText.Settings.UNLOCK_VIDEO_SPEED_DESC
-            },
-            restricted = true,
-        ),
-        TopLevelSwitchSpec(
-            SettingsUserState.KEY_UNLOCK_VIDEO_QUALITY,
-            UiText.Settings.UNLOCK_VIDEO_QUALITY_LABEL,
-            if (isIntlHost) {
-                UiText.Settings.UNLOCK_VIDEO_QUALITY_INTL_DESC
-            } else {
-                UiText.Settings.UNLOCK_VIDEO_QUALITY_DESC
-            },
+            SettingsUserState.KEY_UNLOCK_VIDEO_RESTRICTIONS,
+            UiText.Settings.VIDEO_OPTIONS,
+            UiText.Settings.VIDEO_OPTIONS_DESC,
+            action = TopLevelSettingsAction.VIDEO_OPTIONS,
             restricted = true,
         ),
         TopLevelSwitchSpec(

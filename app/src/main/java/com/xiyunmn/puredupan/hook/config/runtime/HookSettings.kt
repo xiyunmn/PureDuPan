@@ -7,6 +7,7 @@ import com.xiyunmn.puredupan.hook.config.ConfigManager
 import com.xiyunmn.puredupan.hook.config.SettingsSnapshot
 import com.xiyunmn.puredupan.hook.config.StartupTabCache
 import com.xiyunmn.puredupan.hook.config.model.StartupTab
+import com.xiyunmn.puredupan.hook.config.model.FeatureKeys
 import com.xiyunmn.puredupan.hook.config.model.MarketingPopup
 
 internal object HookSettings {
@@ -222,6 +223,20 @@ internal object HookSettings {
 
     val isVideoQualityUnlockEnabled: Boolean
         get() = ConfigManager.isVideoQualityUnlockEnabled
+
+    val isVideoSoundEffectUnlockEnabled: Boolean
+        get() = ConfigManager.isVideoSoundEffectUnlockEnabled
+
+    /** 只在拖动结束、确认颜色或选用宿主预设时保存。零值表示交回宿主。 */
+    fun saveSubtitleStyle(context: Context, sizeTenths: Int? = null, color: Int? = null) {
+        val editor = ConfigManager.getPrefs(context).edit()
+        fun update(key: String, value: Int) {
+            if (value == 0) editor.remove(key) else editor.putInt(key, value)
+        }
+        sizeTenths?.let { update(FeatureKeys.KEY_VIDEO_SUBTITLE_SIZE_TENTHS, it) }
+        color?.let { update(FeatureKeys.KEY_VIDEO_SUBTITLE_TEXT_COLOR, it) }
+        editor.apply()
+    }
 
     val isBottomBarCustomEnabled: Boolean
         get() = ConfigManager.isBottomBarCustomEnabled

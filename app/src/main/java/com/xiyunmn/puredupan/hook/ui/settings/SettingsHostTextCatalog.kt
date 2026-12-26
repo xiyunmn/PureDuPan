@@ -11,6 +11,8 @@ internal data class SettingsText(
 internal class SettingsTextResolver internal constructor(
     private val textsByKey: Map<String, SettingsText>,
 ) {
+    operator fun get(key: String): SettingsText = textsByKey.getValue(key)
+
     fun text(key: String, fallbackLabel: String, fallbackDescription: String?): SettingsText {
         return textsByKey[key] ?: SettingsText(
             label = fallbackLabel,
@@ -49,14 +51,6 @@ internal object SettingsHostTextCatalog {
             this[SettingsUserState.KEY_AUTO_DAILY_SIGN_IN] = text(
                 UiText.Settings.AUTO_DAILY_SIGN_IN_LABEL,
                 UiText.Settings.AUTO_DAILY_SIGN_IN_INTL_DESC,
-            )
-            this[SettingsUserState.KEY_UNLOCK_VIDEO_SPEED] = text(
-                UiText.Settings.UNLOCK_VIDEO_SPEED_LABEL,
-                UiText.Settings.UNLOCK_VIDEO_SPEED_INTL_DESC,
-            )
-            this[SettingsUserState.KEY_UNLOCK_VIDEO_QUALITY] = text(
-                UiText.Settings.UNLOCK_VIDEO_QUALITY_LABEL,
-                UiText.Settings.UNLOCK_VIDEO_QUALITY_INTL_DESC,
             )
         }
     }
@@ -556,6 +550,10 @@ internal object SettingsHostTextCatalog {
                 UiText.Settings.AUTO_DAILY_SIGN_IN_LABEL,
                 UiText.Settings.AUTO_DAILY_SIGN_IN_DESC,
             ),
+            SettingsUserState.KEY_UNLOCK_VIDEO_RESTRICTIONS to text(
+                UiText.Settings.VIDEO_OPTIONS,
+                UiText.Settings.VIDEO_OPTIONS_DESC,
+            ),
             SettingsUserState.KEY_UNLOCK_VIDEO_SPEED to text(
                 UiText.Settings.UNLOCK_VIDEO_SPEED_LABEL,
                 UiText.Settings.UNLOCK_VIDEO_SPEED_DESC,
@@ -563,6 +561,18 @@ internal object SettingsHostTextCatalog {
             SettingsUserState.KEY_UNLOCK_VIDEO_QUALITY to text(
                 UiText.Settings.UNLOCK_VIDEO_QUALITY_LABEL,
                 UiText.Settings.UNLOCK_VIDEO_QUALITY_DESC,
+            ),
+            SettingsUserState.KEY_UNLOCK_VIDEO_SOUND_EFFECT to text(
+                UiText.Settings.UNLOCK_VIDEO_SOUND_EFFECT_LABEL,
+                UiText.Settings.UNLOCK_VIDEO_SOUND_EFFECT_DESC,
+            ),
+            SettingsUserState.KEY_VIDEO_SUBTITLE_SIZE to text(
+                UiText.Settings.VIDEO_SUBTITLE_SIZE,
+                UiText.Settings.VIDEO_SUBTITLE_SIZE_DESC,
+            ),
+            SettingsUserState.KEY_VIDEO_SUBTITLE_COLOR to text(
+                UiText.Settings.VIDEO_SUBTITLE_COLOR,
+                UiText.Settings.VIDEO_SUBTITLE_COLOR_DESC,
             ),
             SettingsUserState.KEY_PERFORMANCE_OPTIMIZE to text(
                 UiText.Settings.PERFORMANCE_OPTIMIZE_LABEL,

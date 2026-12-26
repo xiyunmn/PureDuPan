@@ -292,11 +292,18 @@ internal object BaiduFeatureSets {
         FeatureKeys.KEY_DISABLE_VIDEO_AD_PRELOAD,
     )
 
-    private val baiduDomesticThemeCustomize = listOf(
-        FeatureKeys.KEY_FOLLOW_SYSTEM_NIGHT_MODE,
+    private val videoOptions = listOf(
+        FeatureKeys.KEY_UNLOCK_VIDEO_RESTRICTIONS,
         FeatureKeys.KEY_UNLOCK_VIDEO_SPEED,
         FeatureKeys.KEY_UNLOCK_VIDEO_QUALITY,
+        FeatureKeys.KEY_UNLOCK_VIDEO_SOUND_EFFECT,
+        FeatureKeys.KEY_VIDEO_SUBTITLE_SIZE,
+        FeatureKeys.KEY_VIDEO_SUBTITLE_COLOR,
+        FeatureKeys.KEY_VIDEO_SUBTITLE_SIZE_TENTHS,
+        FeatureKeys.KEY_VIDEO_SUBTITLE_TEXT_COLOR,
     )
+
+    private val baiduDomesticThemeCustomize = listOf(FeatureKeys.KEY_FOLLOW_SYSTEM_NIGHT_MODE) + videoOptions
 
     private val baiduDomesticAutomation = listOf(
         FeatureKeys.KEY_AUTO_DAILY_SIGN_IN,
@@ -341,10 +348,7 @@ internal object BaiduFeatureSets {
         FeatureKeys.KEY_HIDE_MEMBER_CARD_THIRD_BENEFIT,
     )
 
-    private val baiduIntlThemeCustomize = listOf(
-        FeatureKeys.KEY_UNLOCK_VIDEO_SPEED,
-        FeatureKeys.KEY_UNLOCK_VIDEO_QUALITY,
-    )
+    private val baiduIntlThemeCustomize = videoOptions
 
     private val baiduIntlPerformanceCustomize = listOf(
         FeatureKeys.KEY_BLOCK_INTL_AIGC_WIDGET_BACKGROUND,

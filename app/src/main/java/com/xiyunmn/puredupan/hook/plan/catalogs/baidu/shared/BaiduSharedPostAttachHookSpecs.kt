@@ -25,6 +25,8 @@ import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeCustomizeHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.NewHomeFabRemoveHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.SettingsImagePickerResultHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.storage.StorageRedirectHook
+import com.xiyunmn.puredupan.hook.feature.baidu.shared.video.BaiduVideoSoundEffectUnlockHook
+import com.xiyunmn.puredupan.hook.feature.baidu.shared.video.subtitle.VideoSubtitleHook
 import com.xiyunmn.puredupan.hook.plan.HookSpec
 
 internal object BaiduSharedPostAttachHookSpecs {
@@ -184,6 +186,15 @@ internal object BaiduSharedPostAttachHookSpecs {
         },
     )
 
-    val postMemberTail = emptyList<HookSpec>()
+    val postMemberTail = listOf(
+        HookSpec("BaiduVideoSoundEffectUnlockHook", { context, settings, _ ->
+            context.isMain && settings.isVideoSoundEffectUnlockEnabled
+        }, featureKey = FeatureKeys.KEY_UNLOCK_VIDEO_SOUND_EFFECT) { cl ->
+            BaiduVideoSoundEffectUnlockHook.hook(cl)
+        },
+        HookSpec("VideoSubtitleHook", { context, settings, _ ->
+            context.isMain && (settings.isVideoSubtitleSizeEnabled || settings.isVideoSubtitleColorEnabled)
+        }) { cl -> VideoSubtitleHook.hook(cl) },
+    )
 
 }

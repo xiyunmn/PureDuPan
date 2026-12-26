@@ -48,6 +48,7 @@ internal data class TopLevelSettingsActionHandlers(
     val onMyPageCustomizeClick: () -> Unit,
     val onMemberCardCustomizeClick: () -> Unit,
     val onBottomBarCustomizeClick: () -> Unit,
+    val onVideoOptionsClick: () -> Unit,
     val onPerformanceOptimizeClick: () -> Unit,
     val onAutoDailySignInNowClick: () -> Unit,
     val onStoragePathManagementClick: () -> Unit,

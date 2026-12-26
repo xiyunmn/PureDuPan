@@ -270,18 +270,20 @@ object UiText {
         const val AUTO_DAILY_SIGN_IN_LABEL = "自动签到"
         const val AUTO_DAILY_SIGN_IN_RISK_HINT = "可能导致设备或账号风控，谨慎启用"
         const val AUTO_DAILY_SIGN_IN_DESC = "$AUTO_DAILY_SIGN_IN_RISK_HINT\n启动后自动尝试一次签到"
-        const val UNLOCK_VIDEO_SPEED_LABEL = "解锁视频倍速"
-        const val UNLOCK_VIDEO_SPEED_DESC =
-            "解除非会员在线视频倍速限制\n本地播放器改速率，不伪造会员身份"
-        const val UNLOCK_VIDEO_SPEED_INTL_DESC =
-            "DexKit 解析成功后生效\n解除非会员在线视频倍速限制\n本地播放器改速率，不伪造会员身份"
-        const val UNLOCK_VIDEO_QUALITY_LABEL = "解锁视频画质"
-        const val UNLOCK_VIDEO_QUALITY_DESC =
-            "解除非会员画质选择的客户端限制，不伪造会员身份\n" +
-                "可开 720P/帧彩映画；普通超清 1080P 若服务端拒流则无法保证可播"
-        const val UNLOCK_VIDEO_QUALITY_INTL_DESC =
-            "DexKit 解析成功后生效\n解除非会员画质选择的客户端限制，不伪造会员身份\n" +
-                "可开 720P/帧彩映画；超清 1080P 若服务端拒流则无法保证可播"
+        const val VIDEO_OPTIONS = "解锁视频限制"
+        const val VIDEO_OPTIONS_DESC = "视频倍速、画质、音效及字幕样式"
+        const val VIDEO_PLAYBACK = "播放"
+        const val VIDEO_SUBTITLES = "字幕"
+        const val UNLOCK_VIDEO_SPEED_LABEL = "视频倍速"
+        const val UNLOCK_VIDEO_SPEED_DESC = "调整在线视频的播放速度"
+        const val UNLOCK_VIDEO_QUALITY_LABEL = "视频画质"
+        const val UNLOCK_VIDEO_QUALITY_DESC = "开放画质选项，实际可用性取决于服务端限制"
+        const val UNLOCK_VIDEO_SOUND_EFFECT_LABEL = "视频音效"
+        const val UNLOCK_VIDEO_SOUND_EFFECT_DESC = "持续使用人声增强、立体环绕等音效"
+        const val VIDEO_SUBTITLE_SIZE = "字幕大小"
+        const val VIDEO_SUBTITLE_SIZE_DESC = "保留原有四档，滑动微调至 48 sp"
+        const val VIDEO_SUBTITLE_COLOR = "字幕颜色"
+        const val VIDEO_SUBTITLE_COLOR_DESC = "在播放器中自定义字幕颜色"
         const val AUTO_DAILY_SIGN_IN_INTL_DESC =
             "$AUTO_DAILY_SIGN_IN_RISK_HINT\nDexKit 解析成功后生效\n启动后自动尝试一次签到"
         const val AUTO_DAILY_SIGN_IN_SUCCESS_TOAST = "自动签到成功"

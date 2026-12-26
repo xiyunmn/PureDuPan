@@ -183,8 +183,12 @@ object ConfigManager {
     const val KEY_DEFAULT_STARTUP_TAB = FeatureKeys.KEY_DEFAULT_STARTUP_TAB
     const val KEY_DOWNLOAD_OPEN_WITH = FeatureKeys.KEY_DOWNLOAD_OPEN_WITH
     const val KEY_AUTO_DAILY_SIGN_IN = FeatureKeys.KEY_AUTO_DAILY_SIGN_IN
+    const val KEY_UNLOCK_VIDEO_RESTRICTIONS = FeatureKeys.KEY_UNLOCK_VIDEO_RESTRICTIONS
     const val KEY_UNLOCK_VIDEO_SPEED = FeatureKeys.KEY_UNLOCK_VIDEO_SPEED
     const val KEY_UNLOCK_VIDEO_QUALITY = FeatureKeys.KEY_UNLOCK_VIDEO_QUALITY
+    const val KEY_UNLOCK_VIDEO_SOUND_EFFECT = FeatureKeys.KEY_UNLOCK_VIDEO_SOUND_EFFECT
+    const val KEY_VIDEO_SUBTITLE_SIZE = FeatureKeys.KEY_VIDEO_SUBTITLE_SIZE
+    const val KEY_VIDEO_SUBTITLE_COLOR = FeatureKeys.KEY_VIDEO_SUBTITLE_COLOR
     const val KEY_ACCELERATE_INTL_SPLASH_STARTUP = FeatureKeys.KEY_ACCELERATE_INTL_SPLASH_STARTUP
     const val KEY_DISABLE_GARBAGE_CLEAN_SERVICE_REGISTER = FeatureKeys.KEY_DISABLE_GARBAGE_CLEAN_SERVICE_REGISTER
     const val KEY_DISABLE_DATAPACK_SOCKET_REGISTER = FeatureKeys.KEY_DISABLE_DATAPACK_SOCKET_REGISTER
@@ -375,6 +379,8 @@ object ConfigManager {
         get() = settingsSnapshot.isVideoSpeedUnlockEnabled
     val isVideoQualityUnlockEnabled: Boolean
         get() = settingsSnapshot.isVideoQualityUnlockEnabled
+    val isVideoSoundEffectUnlockEnabled: Boolean
+        get() = settingsSnapshot.isVideoSoundEffectUnlockEnabled
     val areRestrictedFeaturesUnlocked: Boolean
         get() = settingsSnapshot.areRestrictedFeaturesUnlocked
 
@@ -434,7 +440,13 @@ object ConfigManager {
     }
 
     private fun replaceSettingsSnapshot(snapshot: SettingsSnapshot) {
+        val previous = settingsSnapshot
         settingsSnapshot = snapshot
+        if (previous.isVideoSubtitleSizeEnabled != snapshot.isVideoSubtitleSizeEnabled ||
+            previous.isVideoSubtitleColorEnabled != snapshot.isVideoSubtitleColorEnabled
+        ) {
+            com.xiyunmn.puredupan.hook.feature.baidu.shared.video.subtitle.VideoSubtitleHook.refreshBindings()
+        }
         com.xiyunmn.puredupan.hook.feature.baidu.shared.startup.StartupSplashDrawable.updateLevels()
     }
 

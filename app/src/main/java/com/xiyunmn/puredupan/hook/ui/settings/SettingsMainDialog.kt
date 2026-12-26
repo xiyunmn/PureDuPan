@@ -64,7 +64,6 @@ internal object SettingsMainDialog {
 
             val topLevelGroups = TopLevelSettingsItemsBuilder.topLevelGroups(
                 primarySplashAdFeatureKey = settingsSession.primarySplashAdFeatureKey,
-                isIntlHost = settingsSession.isIntlHost,
                 restrictedUnlocked = SettingsUserState.areRestrictedFeaturesUnlocked,
                 defaultValues = defaultValues,
                 actionHandlers = TopLevelSettingsActionHandlers(
@@ -95,6 +94,9 @@ internal object SettingsMainDialog {
                     },
                     onBottomBarCustomizeClick = {
                         BottomBarCustomizeSettingsDialog.show(context, prefs, settingsSession, texts)
+                    },
+                    onVideoOptionsClick = {
+                        VideoOptionsSettingsDialog.show(context, settingsSession, texts)
                     },
                     onPerformanceOptimizeClick = {
                         PerformanceOptimizeSettingsDialog.show(context, prefs, settingsSession, texts)

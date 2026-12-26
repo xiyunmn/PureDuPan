@@ -121,6 +121,11 @@ data class SettingsSnapshot(
     val isAutoDailySignInEnabled: Boolean = false,
     val isVideoSpeedUnlockEnabled: Boolean = false,
     val isVideoQualityUnlockEnabled: Boolean = false,
+    val isVideoSoundEffectUnlockEnabled: Boolean = false,
+    val isVideoSubtitleSizeEnabled: Boolean = false,
+    val isVideoSubtitleColorEnabled: Boolean = false,
+    val subtitleSizeTenths: Int = 0,
+    val subtitleTextColor: Int = 0,
 
     // 性能优化
     val isPerformanceOptimizeEnabled: Boolean = false,

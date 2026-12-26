@@ -33,6 +33,8 @@ internal object SettingsBackupCodec {
         FeatureKeys.KEY_MEMBER_CARD_BACKGROUND_OFFSET_Y_PERMILLE,
         FeatureKeys.KEY_MEMBER_CARD_DEFAULT_WIDTH_PX,
         FeatureKeys.KEY_MEMBER_CARD_DEFAULT_HEIGHT_PX,
+        FeatureKeys.KEY_VIDEO_SUBTITLE_SIZE_TENTHS,
+        FeatureKeys.KEY_VIDEO_SUBTITLE_TEXT_COLOR,
     ) + BarSlider.entries.map { it.key }
     private val stringKeys = setOf(
         FeatureKeys.KEY_DEFAULT_STARTUP_TAB,

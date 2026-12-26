@@ -1,9 +1,10 @@
 package com.xiyunmn.puredupan.hook.config
 
 import android.content.SharedPreferences
-import com.xiyunmn.puredupan.hook.config.model.FloatingBarStyle
 import com.xiyunmn.puredupan.hook.config.model.FeatureKeys
+import com.xiyunmn.puredupan.hook.config.model.FloatingBarStyle
 import com.xiyunmn.puredupan.hook.config.model.MarketingPopup
+import com.xiyunmn.puredupan.hook.config.model.SubtitleStyle
 
 /** 将已迁移的偏好按当前宿主能力构建为只读快照。 */
 internal object SettingsSnapshotBuilder {
@@ -19,6 +20,9 @@ internal object SettingsSnapshotBuilder {
             return if (isFeatureAvailable(key)) p.getInt(key, defaultValue) else defaultValue
         }
         val floatingEnabled = featureBoolean(FeatureKeys.KEY_FLOATING_BOTTOM_BAR)
+        val videoEnabled = featureBoolean(FeatureKeys.KEY_UNLOCK_VIDEO_RESTRICTIONS)
+        val subtitleSize = videoEnabled && featureBoolean(FeatureKeys.KEY_VIDEO_SUBTITLE_SIZE)
+        val subtitleColor = videoEnabled && featureBoolean(FeatureKeys.KEY_VIDEO_SUBTITLE_COLOR)
         val selectedMarketingPopups = MarketingPopup.entries.filterTo(linkedSetOf()) { option ->
             isFeatureAvailable(option.key) && p.getBoolean(option.key, false)
         }
@@ -189,8 +193,18 @@ internal object SettingsSnapshotBuilder {
             } else null,
             isDownloadOpenWithEnabled = featureBoolean(FeatureKeys.KEY_DOWNLOAD_OPEN_WITH),
             isAutoDailySignInEnabled = featureBoolean(FeatureKeys.KEY_AUTO_DAILY_SIGN_IN, false),
-            isVideoSpeedUnlockEnabled = featureBoolean(FeatureKeys.KEY_UNLOCK_VIDEO_SPEED, false),
-            isVideoQualityUnlockEnabled = featureBoolean(FeatureKeys.KEY_UNLOCK_VIDEO_QUALITY, false),
+            isVideoSpeedUnlockEnabled = videoEnabled && featureBoolean(FeatureKeys.KEY_UNLOCK_VIDEO_SPEED),
+            isVideoQualityUnlockEnabled = videoEnabled && featureBoolean(FeatureKeys.KEY_UNLOCK_VIDEO_QUALITY),
+            isVideoSoundEffectUnlockEnabled = videoEnabled && featureBoolean(FeatureKeys.KEY_UNLOCK_VIDEO_SOUND_EFFECT),
+            isVideoSubtitleSizeEnabled = subtitleSize,
+            isVideoSubtitleColorEnabled = subtitleColor,
+            subtitleSizeTenths = if (subtitleSize) {
+                featureInt(FeatureKeys.KEY_VIDEO_SUBTITLE_SIZE_TENTHS, 0)
+                    .takeIf { it in SubtitleStyle.SIZE_RANGE } ?: 0
+            } else 0,
+            subtitleTextColor = if (subtitleColor) {
+                featureInt(FeatureKeys.KEY_VIDEO_SUBTITLE_TEXT_COLOR, 0).takeIf { it ushr 24 == 255 } ?: 0
+            } else 0,
             isPerformanceOptimizeEnabled = featureBoolean(FeatureKeys.KEY_PERFORMANCE_OPTIMIZE, false),
             isIntlSplashStartupAccelerateEnabled = featureBoolean(
                 FeatureKeys.KEY_ACCELERATE_INTL_SPLASH_STARTUP,

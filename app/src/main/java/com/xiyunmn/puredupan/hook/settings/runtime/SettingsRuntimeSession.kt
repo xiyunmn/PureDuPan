@@ -9,7 +9,6 @@ import com.xiyunmn.puredupan.hook.settings.registry.SettingsUserState
 internal data class SettingsRuntimeSession(
     val prefs: SharedPreferences,
     val hostId: String?,
-    val isIntlHost: Boolean,
     val isSamsungHost: Boolean,
     val primarySplashAdFeatureKey: String?,
     val showDexKitStatus: Boolean,
@@ -32,7 +31,6 @@ internal data class SettingsRuntimeSession(
             return SettingsRuntimeSession(
                 prefs = prefs,
                 hostId = SettingsHostState.hostId(context),
-                isIntlHost = SettingsHostState.isIntlHost(context),
                 isSamsungHost = SettingsHostState.isSamsungHost(context),
                 primarySplashAdFeatureKey = SettingsHostState.primarySplashAdFeatureKeyFor(context),
                 showDexKitStatus = SettingsHostState.showDexKitStatusInSettings(context),

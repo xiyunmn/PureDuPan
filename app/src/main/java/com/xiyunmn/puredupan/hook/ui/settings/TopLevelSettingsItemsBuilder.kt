@@ -5,7 +5,6 @@ import com.xiyunmn.puredupan.hook.ui.UiText
 internal object TopLevelSettingsItemsBuilder {
     fun topLevelGroups(
         primarySplashAdFeatureKey: String?,
-        isIntlHost: Boolean,
         restrictedUnlocked: Boolean,
         defaultValues: TopLevelSettingsDefaultValues,
         actionHandlers: TopLevelSettingsActionHandlers,
@@ -80,7 +79,7 @@ internal object TopLevelSettingsItemsBuilder {
             if (restrictedUnlocked) {
                 addAll(
                     topLevelItems(
-                        TopLevelSettingsRegistry.restrictedThemeSpecs(isIntlHost),
+                        TopLevelSettingsRegistry.restrictedThemeSpecs,
                         defaultValues,
                         actionHandlers,
                         texts,
@@ -174,6 +173,7 @@ internal object TopLevelSettingsItemsBuilder {
             TopLevelSettingsAction.MY_PAGE_CUSTOMIZE -> defaultValues.myPageCustomize
             TopLevelSettingsAction.MEMBER_CARD_CUSTOMIZE -> defaultValues.memberCardCustomize
             TopLevelSettingsAction.BOTTOM_BAR_CUSTOMIZE -> defaultValues.bottomBarCustomize
+            TopLevelSettingsAction.VIDEO_OPTIONS -> false
             TopLevelSettingsAction.PERFORMANCE_OPTIMIZE -> defaultValues.performanceOptimize
             TopLevelSettingsAction.AUTO_DAILY_SIGN_IN_NOW -> false
             TopLevelSettingsAction.STORAGE_PATH_MANAGEMENT -> defaultValues.storageRedirect
@@ -195,6 +195,7 @@ internal object TopLevelSettingsItemsBuilder {
             TopLevelSettingsAction.MY_PAGE_CUSTOMIZE -> actionHandlers.onMyPageCustomizeClick
             TopLevelSettingsAction.MEMBER_CARD_CUSTOMIZE -> actionHandlers.onMemberCardCustomizeClick
             TopLevelSettingsAction.BOTTOM_BAR_CUSTOMIZE -> actionHandlers.onBottomBarCustomizeClick
+            TopLevelSettingsAction.VIDEO_OPTIONS -> actionHandlers.onVideoOptionsClick
             TopLevelSettingsAction.PERFORMANCE_OPTIMIZE -> actionHandlers.onPerformanceOptimizeClick
             TopLevelSettingsAction.AUTO_DAILY_SIGN_IN_NOW -> actionHandlers.onAutoDailySignInNowClick
             TopLevelSettingsAction.STORAGE_PATH_MANAGEMENT -> actionHandlers.onStoragePathManagementClick

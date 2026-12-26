@@ -6,7 +6,7 @@ import com.xiyunmn.puredupan.hook.config.model.MarketingPopup
 
 /** 将旧设置转换为当前键值；运行时快照不再推导历史缺省值。 */
 internal object UserSettingsMigration {
-    const val VERSION = 1
+    const val VERSION = 2
     const val VERSION_KEY = "user_settings_schema_version"
 
     private val masterChildren = linkedMapOf(
@@ -100,6 +100,13 @@ internal object UserSettingsMigration {
             FeatureKeys.KEY_HIDE_TAB_HOME,
             FeatureKeys.KEY_HIDE_TAB_MINE,
         ),
+        FeatureKeys.KEY_UNLOCK_VIDEO_RESTRICTIONS to listOf(
+            FeatureKeys.KEY_UNLOCK_VIDEO_SPEED,
+            FeatureKeys.KEY_UNLOCK_VIDEO_QUALITY,
+            FeatureKeys.KEY_UNLOCK_VIDEO_SOUND_EFFECT,
+            FeatureKeys.KEY_VIDEO_SUBTITLE_SIZE,
+            FeatureKeys.KEY_VIDEO_SUBTITLE_COLOR,
+        ),
         FeatureKeys.KEY_PERFORMANCE_OPTIMIZE to listOf(
             FeatureKeys.KEY_DISABLE_GARBAGE_CLEAN_SERVICE_REGISTER,
             FeatureKeys.KEY_DISABLE_DATAPACK_SOCKET_REGISTER,
@@ -158,11 +165,14 @@ internal object UserSettingsMigration {
     }
 
     fun ensure(prefs: SharedPreferences, supportedKeys: Set<String>) {
-        if (prefs.getInt(VERSION_KEY, 0) >= VERSION) return
+        val previousVersion = prefs.getInt(VERSION_KEY, 0)
+        if (previousVersion >= VERSION) return
         val saved = prefs.all
         val normalized = normalize(saved, supportedKeys)
         val editor = prefs.edit()
         normalized.forEach { (key, value) ->
+            // 已完成 v1 迁移的宿主只补视频总开关，保留其他组后来清除的键。
+            if (previousVersion == 1 && key != FeatureKeys.KEY_UNLOCK_VIDEO_RESTRICTIONS) return@forEach
             if (!saved.containsKey(key)) {
                 when (value) {
                     is Boolean -> editor.putBoolean(key, value)
