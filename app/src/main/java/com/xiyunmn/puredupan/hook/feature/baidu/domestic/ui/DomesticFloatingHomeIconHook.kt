@@ -1,5 +1,6 @@
 package com.xiyunmn.puredupan.hook.feature.baidu.domestic.ui
 
+import android.graphics.drawable.Drawable
 import android.view.View
 import android.widget.ImageView
 import com.xiyunmn.puredupan.hook.core.XposedCompat
@@ -7,6 +8,7 @@ import com.xiyunmn.puredupan.hook.feature.baidu.shared.runtime.BaiduFeatureRunti
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.floatingbar.FloatingBottomBarHook
 import com.xiyunmn.puredupan.hook.symbols.baidu.shared.BaiduBottomBarHookPoints as Points
 import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 
 /** 国内系启动后会再次广播皮肤刷新。同一首页图标先还原普通图、再异步加载选中图会出现空帧。 */
 internal object DomesticFloatingHomeIconHook {
@@ -30,8 +32,17 @@ internal object DomesticFloatingHomeIconHook {
         val drawable = XposedCompat.findField(lottie, Points.LOTTIE_DRAWABLE)
         val composition = lottie.getMethod(Points.GET_COMPOSITION)
         val folder = lottie.getMethod(Points.GET_IMAGE_ASSETS_FOLDER)
-        val progress = lottie.getMethod("getProgress")
-        val finish = lottie.getMethod("setProgress", Float::class.javaPrimitiveType)
+        val progress = lottie.getMethod(Points.GET_PROGRESS)
+        val finish = lottie.getMethod(Points.SET_PROGRESS, Float::class.javaPrimitiveType)
+        require(ImageView::class.java.isAssignableFrom(lottie))
+        require(name.type == String::class.java && Drawable::class.java.isAssignableFrom(drawable.type))
+        require(!Modifier.isStatic(name.modifiers) && !Modifier.isStatic(drawable.modifiers))
+        require(listOf(lastFrame, refresh, normal, finish).all { it.returnType == Void.TYPE })
+        require(!composition.returnType.isPrimitive && folder.returnType == String::class.java)
+        require(progress.returnType == Float::class.javaPrimitiveType)
+        require(listOf(lastFrame, refresh, normal, image, composition, folder, progress, finish).none {
+            Modifier.isStatic(it.modifiers)
+        })
 
         fun existingHome(tab: View, directory: String? = null, asset: String? = null): Boolean {
             if (!FloatingBottomBarHook.ownsSelectedHome(tab)) return false

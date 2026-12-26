@@ -9,6 +9,8 @@ import android.widget.FrameLayout
 import android.widget.RelativeLayout
 import android.widget.ScrollView
 import android.widget.Space
+import com.xiyunmn.puredupan.hook.core.XposedCompat
+import com.xiyunmn.puredupan.hook.symbols.baidu.shared.BaiduBottomBarHookPoints
 import com.xiyunmn.puredupan.hook.symbols.baidu.shared.BaiduFilePageHookPoints
 import java.util.ArrayDeque
 
@@ -20,6 +22,9 @@ internal class FloatingPageInsets(
     private fun id(name: String) = parent.resources.getIdentifier(name, "id", parent.context.packageName)
         .takeIf { it != 0 } ?: Int.MIN_VALUE
 
+    // 列表子类可能被重命名，按宿主加载的 AndroidX 基类识别。
+    private val recycler = XposedCompat.findClassOrNull(BaiduBottomBarHookPoints.RECYCLER_VIEW, parent.context.classLoader)
+    private val nestedScroll = XposedCompat.findClassOrNull(BaiduBottomBarHookPoints.NESTED_SCROLL_VIEW, parent.context.classLoader)
     private val panelId = id("home_page_panel")
     private val stickyId = id("sticky_nested_layout")
     private val headId = id("stickyHeadView")
@@ -230,7 +235,7 @@ internal class FloatingPageInsets(
                 }
             }
             if (mine || view.id in listIds || view is AbsListView || view is ScrollView ||
-                view.javaClass.name.endsWith("NestedScrollView") || view.javaClass.name.endsWith("RecyclerView")
+                nestedScroll?.isInstance(view) == true || recycler?.isInstance(view) == true
             ) {
                 bind(view, Kind.LIST)
                 continue

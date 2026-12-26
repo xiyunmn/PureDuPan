@@ -2,6 +2,8 @@ package com.xiyunmn.puredupan.hook.symbols.baidu.shared
 
 internal object BaiduBottomBarHookPoints {
     const val LOTTIE_RADIO_BUTTON = "com.baidu.netdisk.ui.lottie.LottieRadioButton"
+    const val RECYCLER_VIEW = "androidx.recyclerview.widget.RecyclerView"
+    const val NESTED_SCROLL_VIEW = "androidx.core.widget.NestedScrollView"
 
     const val THEME_UPDATE_METHOD = "onThemeUpdate"
     const val INIT_TABS_METHOD = "initTabs"
@@ -17,6 +19,8 @@ internal object BaiduBottomBarHookPoints {
     const val LOTTIE_DRAWABLE = "lottieDrawable"
     const val GET_COMPOSITION = "getComposition"
     const val GET_IMAGE_ASSETS_FOLDER = "getImageAssetsFolder"
+    const val GET_PROGRESS = "getProgress"
+    const val SET_PROGRESS = "setProgress"
     const val HOME_ANIMATION = "home.json"
     const val DARK_HOME_ANIMATION = "home_dark.json"
     const val REFRESH_TAB_FOLDER_METHOD = "refreshTabFolder"

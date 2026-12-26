@@ -3,6 +3,7 @@ package com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.floatingbar
 import android.app.Activity
 import android.content.Intent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import com.xiyunmn.puredupan.hook.config.runtime.HookSettings
@@ -13,6 +14,7 @@ import com.xiyunmn.puredupan.hook.runtime.ModuleLifetime
 import com.xiyunmn.puredupan.hook.symbols.baidu.shared.BaiduBottomBarHookPoints as Points
 import java.lang.ref.WeakReference
 import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 import java.util.WeakHashMap
 
 internal object FloatingBottomBarHook {
@@ -29,7 +31,12 @@ internal object FloatingBottomBarHook {
         val button = Class.forName(Points.LOTTIE_RADIO_BUTTON, false, cl)
 
         init {
+            require(Activity::class.java.isAssignableFrom(main) && View::class.java.isAssignableFrom(button))
+            require(FrameLayout::class.java.isAssignableFrom(root.type))
+            require(LinearLayout::class.java.isAssignableFrom(tabs.type))
+            require(ViewGroup::class.java.isAssignableFrom(content.type))
             require(index.type == Int::class.javaPrimitiveType)
+            require(listOf(root, tabs, content, index).none { Modifier.isStatic(it.modifiers) })
         }
     }
 
@@ -49,6 +56,10 @@ internal object FloatingBottomBarHook {
         val click = main.getDeclaredMethod("onClick", View::class.java)
         val skin = main.getDeclaredMethod(Points.INIT_TABS_SKIN_METHOD)
         val destroy = main.getDeclaredMethod("onDestroy")
+
+        require(listOf(init, click, skin, destroy).all {
+            !Modifier.isStatic(it.modifiers) && it.returnType == Void.TYPE
+        })
 
         fun after(method: Method, action: (Activity) -> Unit) {
             if (method in installed) return
@@ -79,7 +90,7 @@ internal object FloatingBottomBarHook {
                 Points.AI_WINK_ANIMATION -> method.parameterTypes.contentEquals(arrayOf(Int::class.javaPrimitiveType))
                 else -> false
             }
-            if (!matches || method.returnType != Void.TYPE || method in installed) continue
+            if (!matches || Modifier.isStatic(method.modifiers) || method.returnType != Void.TYPE || method in installed) continue
             method.isAccessible = true
             mod.hook(method).setId("FloatingBottomBar:${method.name}").intercept { chain ->
                 val activity = chain.thisObject as? Activity
