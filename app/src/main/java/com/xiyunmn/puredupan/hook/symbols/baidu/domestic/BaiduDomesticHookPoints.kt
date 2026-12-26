@@ -104,9 +104,10 @@ internal object BaiduDomesticHookPoints {
     const val AD_SDK_SERVICE_ON_CREATE_METHOD = "onCreate"
     const val AD_SDK_SERVICE_ON_BIND_METHOD = "onBind"
     const val AD_SDK_SERVICE_ON_START_COMMAND_METHOD = "onStartCommand"
+    const val BYAZT_PACKAGE_PREFIX = "com.byazt."
+    const val BYAZT_DOWNLOAD_SERVICE_SUFFIX = ".ApiDownloadHandlerService"
     val AD_SDK_DOWNLOAD_SERVICE_CLASSES = listOf(
         "com.qq.e.comm.DownloadService",
-        "com.byazt.zs.ApiDownloadHandlerService",
         "com.beizi.ad.DownloadService",
         "com.ubix.ssp.open.comm.DownloadService",
         "com.octopus.ad.DownloadService",

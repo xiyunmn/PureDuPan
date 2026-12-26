@@ -1,16 +1,35 @@
 package com.xiyunmn.puredupan.hook.feature.baidu.domestic.performance
 
+import android.app.Service
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.IBinder
 import com.xiyunmn.puredupan.hook.config.runtime.HookSettings
 import com.xiyunmn.puredupan.hook.core.HookState
-import com.xiyunmn.puredupan.hook.symbols.baidu.domestic.BaiduDomesticHookPoints
 import com.xiyunmn.puredupan.hook.core.XposedCompat
+import com.xiyunmn.puredupan.hook.symbols.baidu.domestic.BaiduDomesticHookPoints
+import java.lang.reflect.Modifier
 
 /** 在广告 SDK 下载服务初始化大型代理对象前拦截。 */
 object DomesticAdSdkInitBlockHook {
     private val hookState = HookState()
 
-    private const val START_NOT_STICKY = 2
+    /** 广告 SDK 的包名中段会变，按当前宿主清单中的唯一私有服务定位。 */
+    @Suppress("DEPRECATION")
+    private fun resolveByaztService(): String? {
+        val context = HookSettings.appContext() ?: return null
+        val services = try {
+            context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SERVICES).services
+        } catch (error: Exception) {
+            XposedCompat.logW("[DomesticAdSdkInitBlockHook] service lookup failed: ${error.javaClass.simpleName}")
+            return null
+        }
+        return services?.singleOrNull { service ->
+            !service.exported && service.packageName == context.packageName &&
+                service.name.startsWith(BaiduDomesticHookPoints.BYAZT_PACKAGE_PREFIX) &&
+                service.name.endsWith(BaiduDomesticHookPoints.BYAZT_DOWNLOAD_SERVICE_SUFFIX)
+        }?.name
+    }
 
     internal fun hook(cl: ClassLoader) {
         if (!isEnabled()) {
@@ -22,16 +41,30 @@ object DomesticAdSdkInitBlockHook {
 
         try {
             var installedCount = 0
-            for (className in BaiduDomesticHookPoints.AD_SDK_DOWNLOAD_SERVICE_CLASSES) {
+            val byazt = resolveByaztService()
+            val services = BaiduDomesticHookPoints.AD_SDK_DOWNLOAD_SERVICE_CLASSES + listOfNotNull(byazt)
+            for (className in services) {
                 val clazz = XposedCompat.findClassOrNull(className, cl) ?: run {
                     XposedCompat.log("[DomesticAdSdkInitBlockHook] $className NOT FOUND")
                     continue
                 }
 
-                XposedCompat.findMethodOrNull(
-                    clazz,
-                    BaiduDomesticHookPoints.AD_SDK_SERVICE_ON_CREATE_METHOD,
-                )?.let { method ->
+                if (!Service::class.java.isAssignableFrom(clazz)) continue
+                val create = XposedCompat.findMethodOrNull(clazz, BaiduDomesticHookPoints.AD_SDK_SERVICE_ON_CREATE_METHOD)
+                    ?.takeIf { !Modifier.isStatic(it.modifiers) && it.returnType == Void.TYPE }
+                val start = XposedCompat.findMethodOrNull(
+                    clazz, BaiduDomesticHookPoints.AD_SDK_SERVICE_ON_START_COMMAND_METHOD,
+                    Intent::class.java, Integer.TYPE, Integer.TYPE,
+                )?.takeIf { !Modifier.isStatic(it.modifiers) && it.returnType == Integer.TYPE }
+                val bind = XposedCompat.findMethodOrNull(
+                    clazz, BaiduDomesticHookPoints.AD_SDK_SERVICE_ON_BIND_METHOD, Intent::class.java,
+                )?.takeIf { !Modifier.isStatic(it.modifiers) && IBinder::class.java.isAssignableFrom(it.returnType) }
+                if (className == byazt && (create == null || start == null || bind == null)) {
+                    XposedCompat.logW("[DomesticAdSdkInitBlockHook] incompatible service: $className")
+                    continue
+                }
+
+                create?.let { method ->
                     mod.hook(method).setId("DomesticAdSdkInitBlockHook:hook:method").intercept { chain ->
                         if (isEnabled()) {
                             stopSelfQuietly(chain.thisObject)
@@ -46,13 +79,8 @@ object DomesticAdSdkInitBlockHook {
                     installedCount += 1
                 } ?: XposedCompat.log("[DomesticAdSdkInitBlockHook] $className.onCreate NOT FOUND")
 
-                XposedCompat.findMethodOrNull(
-                    clazz,
-                    BaiduDomesticHookPoints.AD_SDK_SERVICE_ON_START_COMMAND_METHOD,
-                    Intent::class.java,
-                    Integer.TYPE,
-                    Integer.TYPE,
-                )?.let { method ->
+                // 部分服务只声明 onCreate 和 onBind，不能向上查找系统 Service 的实现。
+                start?.let { method ->
                     mod.hook(method).setId("DomesticAdSdkInitBlockHook:hook:method:2").intercept { chain ->
                         if (isEnabled()) {
                             val startId = chain.args.getOrNull(2) as? Int
@@ -60,19 +88,15 @@ object DomesticAdSdkInitBlockHook {
                             XposedCompat.logD(
                                 "[DomesticAdSdkInitBlockHook] ${chain.thisObject.javaClass.name}.onStartCommand blocked",
                             )
-                            START_NOT_STICKY
+                            Service.START_NOT_STICKY
                         } else {
                             chain.proceed()
                         }
                     }
                     installedCount += 1
-                } ?: XposedCompat.log("[DomesticAdSdkInitBlockHook] $className.onStartCommand NOT FOUND")
+                }
 
-                XposedCompat.findMethodOrNull(
-                    clazz,
-                    BaiduDomesticHookPoints.AD_SDK_SERVICE_ON_BIND_METHOD,
-                    Intent::class.java,
-                )?.let { method ->
+                bind?.let { method ->
                     mod.hook(method).setId("DomesticAdSdkInitBlockHook:hook:method:3").intercept { chain ->
                         if (isEnabled()) {
                             stopSelfQuietly(chain.thisObject)
@@ -107,13 +131,9 @@ object DomesticAdSdkInitBlockHook {
     }
 
     private fun stopSelfQuietly(service: Any?, startId: Int? = null) {
-        if (service == null) return
+        if (service !is Service) return
         try {
-            if (startId != null) {
-                XposedCompat.callMethod(service, "stopSelf", startId)
-            } else {
-                XposedCompat.callMethod(service, "stopSelf")
-            }
+            if (startId != null) service.stopSelf(startId) else service.stopSelf()
         } catch (e: Exception) {
             XposedCompat.logD("[DomesticAdSdkInitBlockHook] stopSelf ignored: ${e.message}")
         }

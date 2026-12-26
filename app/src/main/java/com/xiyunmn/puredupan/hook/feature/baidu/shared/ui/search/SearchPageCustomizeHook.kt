@@ -130,7 +130,7 @@ internal object SearchPageCustomizeHook {
         if (!voiceSearchHookState.markInstalled()) return 0
         val clazz = resolveVoiceSearchScreenClass(cl) ?: run {
             voiceSearchHookState.reset()
-            XposedCompat.log("[SearchPageCustomizeHook] VoiceSearchScreenKt metadata class NOT FOUND")
+            XposedCompat.logD("[SearchPageCustomizeHook] voice search owner pending or unavailable")
             return 0
         }
         val methods = listOfNotNull(
@@ -371,19 +371,22 @@ internal object SearchPageCustomizeHook {
             XposedCompat.logW("[SearchPageCustomizeHook] AiSearchCardKt metadata signature mismatch")
             return null
         }
-        return clazz.declaredMethods.firstOrNull { method ->
-            Modifier.isStatic(method.modifiers) &&
-                method.returnType == Void.TYPE &&
-                method.parameterTypes.size == 10 &&
-                method.parameterTypes[0] == Boolean::class.javaPrimitiveType &&
-                method.parameterTypes[1] == String::class.java &&
-                method.parameterTypes[2] == String::class.java &&
-                method.parameterTypes[3].name == BaiduSearchPageHookPoints.MAIN_SEARCH_VM &&
-                method.parameterTypes[4].name == BaiduSearchPageHookPoints.SEARCH_RESULT_VM &&
-                method.parameterTypes[5].name == BaiduSearchPageHookPoints.AI_SEARCH_VM &&
-                method.parameterTypes[7].name == BaiduSearchPageHookPoints.COMPOSER &&
-                method.parameterTypes[8] == Int::class.javaPrimitiveType &&
-                method.parameterTypes[9] == Int::class.javaPrimitiveType
+        return clazz.declaredMethods.singleOrNull { method ->
+            if (!isStaticVoidMethod(method) || method.isSynthetic) return@singleOrNull false
+            val types = method.parameterTypes
+            // 13.40.4 在 Composer 前增加 Function0，旧版没有这个回调。
+            if (types.size !in 10..11) return@singleOrNull false
+            if (types.size == 11 && types[7].name != BaiduSearchPageHookPoints.FUNCTION0) return@singleOrNull false
+            val composer = types.size - 3
+            types[0] == Boolean::class.javaPrimitiveType &&
+                types[1] == String::class.java && types[2] == String::class.java &&
+                types[3].name == BaiduSearchPageHookPoints.MAIN_SEARCH_VM &&
+                types[4].name == BaiduSearchPageHookPoints.SEARCH_RESULT_VM &&
+                types[5].name == BaiduSearchPageHookPoints.AI_SEARCH_VM &&
+                !types[6].isPrimitive &&
+                types[composer].name == BaiduSearchPageHookPoints.COMPOSER &&
+                types[composer + 1] == Int::class.javaPrimitiveType &&
+                types[composer + 2] == Int::class.javaPrimitiveType
         }?.apply { isAccessible = true }
     }
 
