@@ -1,5 +1,6 @@
 package com.xiyunmn.puredupan.hook.config
 
+import com.xiyunmn.puredupan.hook.config.model.BarSlider
 import com.xiyunmn.puredupan.hook.config.model.FeatureKeys
 import org.json.JSONArray
 import org.json.JSONObject
@@ -32,7 +33,7 @@ internal object SettingsBackupCodec {
         FeatureKeys.KEY_MEMBER_CARD_BACKGROUND_OFFSET_Y_PERMILLE,
         FeatureKeys.KEY_MEMBER_CARD_DEFAULT_WIDTH_PX,
         FeatureKeys.KEY_MEMBER_CARD_DEFAULT_HEIGHT_PX,
-    )
+    ) + BarSlider.entries.map { it.key }
     private val stringKeys = setOf(
         FeatureKeys.KEY_DEFAULT_STARTUP_TAB,
         FeatureKeys.KEY_HOME_TOP_BAR_LOCK_MODE,

@@ -91,6 +91,7 @@ internal object UserSettingsMigration {
         ),
         FeatureKeys.KEY_CUSTOM_BOTTOM_BAR to listOf(
             FeatureKeys.KEY_REPLACE_BOTTOM_AI,
+            FeatureKeys.KEY_FLOATING_BOTTOM_BAR,
             FeatureKeys.KEY_BLOCK_BOTTOM_BADGE,
             FeatureKeys.KEY_HIDE_TAB_FILE,
             FeatureKeys.KEY_HIDE_TAB_SHARE,

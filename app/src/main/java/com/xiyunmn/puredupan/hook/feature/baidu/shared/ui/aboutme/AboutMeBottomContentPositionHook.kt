@@ -33,7 +33,7 @@ internal object AboutMeBottomContentPositionHook {
 
     private val hookState = HookState()
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val preDrawListeners = WeakHashMap<View, ViewTreeObserver.OnPreDrawListener>()
+    private val initialPositions = WeakHashMap<View, InitialPosition>()
     private val positionRoots = WeakHashMap<View, Boolean>()
 
     fun exportPositionTargets(): ArrayList<Array<Any?>> {
@@ -53,10 +53,8 @@ internal object AboutMeBottomContentPositionHook {
 
     fun disposeForReload() {
         handler.removeCallbacksAndMessages(null)
-        preDrawListeners.toMap().forEach { (view, listener) ->
-            view.viewTreeObserver.takeIf { it.isAlive }?.removeOnPreDrawListener(listener)
-        }
-        preDrawListeners.clear()
+        initialPositions.values.toList().forEach { it.close() }
+        initialPositions.clear()
         positionCache.toMap().forEach { (view, cached) -> view.translationY = cached.baseTranslationY }
         headerLayoutCache.toMap().forEach { (view, cached) ->
             view.layoutParams?.let { it.height = cached.baseHeight; view.layoutParams = it }
@@ -197,49 +195,60 @@ internal object AboutMeBottomContentPositionHook {
         }
     }
 
-    /** 宿主初始化期间，在绘制前维持缓存目标高度，避免异步恢复造成闪动。 */
     private fun scheduleCachedPositionApply(root: View) {
-        lateinit var listener: ViewTreeObserver.OnPreDrawListener
-        listener = ViewTreeObserver.OnPreDrawListener {
-            maintainCachedPositionBeforeDraw(root)
-        }
-        preDrawListeners.remove(root)?.let { root.viewTreeObserver.removeOnPreDrawListener(it) }
-        preDrawListeners[root] = listener
-        root.viewTreeObserver.addOnPreDrawListener(listener)
-        handler.postDelayed(
-            {
-                applyPosition(root, "settled", allowCalibration = true)
-                handler.post {
-                    preDrawListeners.remove(root)
-                    root.viewTreeObserver
-                        .takeIf { it.isAlive }
-                        ?.removeOnPreDrawListener(listener)
-                }
-            },
-            APPLY_DELAY_MS,
-        )
+        initialPositions.remove(root)?.close()
+        val initial = InitialPosition(root)
+        initialPositions[root] = initial
+        initial.start()
     }
 
-    private fun maintainCachedPositionBeforeDraw(root: View): Boolean {
-        val snapshot = HookSettings.settingsSnapshot()
-        if (!isEnabled(snapshot) || !snapshot.isMyPageContentAutoFollowMemberCardEnabled) return true
-        val scrollView = findScrollView(root) ?: return true
-        val density = root.resources?.displayMetrics?.density ?: return true
-        val signature = cacheSignature(root, snapshot, density)
-        val persisted = HookSettings.contentPositionCache(root.context, signature) ?: return true
-        val header = findCollapsingHeader(root, scrollView) ?: return true
-        val params = header.layoutParams ?: return true
-        val cached = headerLayoutCache.getOrPut(header) {
-            val baseHeight = params.height.takeIf { it > 0 }
-                ?: header.height.takeIf { it > 0 }
-                ?: header.measuredHeight.takeIf { it > 0 }
-                ?: return true
-            HeaderLayoutCache(baseHeight)
+    /** 子 Activity 切页时会脱离原窗口。监听只消费首帧，并从注册时的观察者移除。 */
+    private class InitialPosition(private val root: View) :
+        ViewTreeObserver.OnPreDrawListener, View.OnAttachStateChangeListener, Runnable {
+        private var observer: ViewTreeObserver? = null
+
+        fun start() {
+            root.addOnAttachStateChangeListener(this)
+            if (root.isAttachedToWindow) onViewAttachedToWindow(root)
+            handler.postDelayed(this, APPLY_DELAY_MS)
         }
-        val targetHeight = (cached.baseHeight + persisted.offsetPx).coerceAtLeast(1)
-        if (params.height == targetHeight && header.height == targetHeight) return true
-        applyPosition(root, "pre-draw-cache", allowCalibration = false)
-        return false
+
+        override fun onViewAttachedToWindow(view: View) {
+            observer = view.viewTreeObserver.also { it.addOnPreDrawListener(this) }
+        }
+
+        override fun onViewDetachedFromWindow(view: View) = removeObserver()
+
+        private fun removeObserver() {
+            observer?.takeIf { it.isAlive }?.removeOnPreDrawListener(this)
+            observer = null
+        }
+
+        override fun onPreDraw(): Boolean {
+            removeObserver()
+            root.removeOnAttachStateChangeListener(this)
+            if (!root.isAttachedToWindow || ModuleLifetime.isRetiring) return true
+            val snapshot = HookSettings.settingsSnapshot()
+            if (!isEnabled(snapshot) || !snapshot.isMyPageContentAutoFollowMemberCardEnabled) return true
+            val scroll = findScrollView(root) ?: return true
+            val header = findCollapsingHeader(root, scroll) ?: return true
+            val before = header.layoutParams?.height ?: return true
+            applyPosition(root, "pre-draw-cache", allowCalibration = false)
+            // 只在刚提交高度变更时等一次布局。父容器可能限制最终实测高度。
+            return header.layoutParams?.height == before || !header.isLayoutRequested
+        }
+
+        override fun run() {
+            close()
+            if (!ModuleLifetime.isRetiring) applyPosition(root, "settled", allowCalibration = true)
+        }
+
+        fun close() {
+            removeObserver()
+            root.removeOnAttachStateChangeListener(this)
+            handler.removeCallbacks(this)
+            initialPositions.remove(root)
+        }
     }
 
     private fun applyPosition(root: View?, source: String, allowCalibration: Boolean) {

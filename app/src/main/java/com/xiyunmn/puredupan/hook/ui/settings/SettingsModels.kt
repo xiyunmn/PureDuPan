@@ -112,6 +112,7 @@ internal class IntSliderControl(
     private val seekBar: android.widget.SeekBar,
 ) {
     private var onValueChanged: (() -> Unit)? = null
+    private var preview: ((Int) -> Unit)? = null
     private val pendingSave = DeferredSettingsSave { onValueChanged?.invoke() }
 
     init {
@@ -126,7 +127,17 @@ internal class IntSliderControl(
         row.isEnabled = enabled
         seekBar.isEnabled = enabled
     }
-    internal fun notifyValueChanged() = pendingSave.schedule()
+    fun setPreview(listener: (Int) -> Unit) { preview = listener }
+
+    fun setProgress(progress: Int) {
+        flushPendingValue()
+        seekBar.progress = progress
+    }
+
+    internal fun notifyValueChanged() {
+        preview?.invoke(getValue())
+        pendingSave.schedule()
+    }
     internal fun flushPendingValue() = pendingSave.flush()
 }
 

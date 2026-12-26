@@ -216,6 +216,7 @@ internal object HostProfileValidator {
         featureKey in setOf(
             FeatureKeys.KEY_BLOCK_SPLASH_INTERSTITIAL,
             FeatureKeys.KEY_CUSTOM_BOTTOM_BAR,
+            FeatureKeys.KEY_FLOATING_BOTTOM_BAR,
             FeatureKeys.KEY_BLOCK_BOTTOM_BADGE,
             FeatureKeys.KEY_FOLLOW_SYSTEM_NIGHT_MODE,
             FeatureKeys.KEY_ACCELERATE_INTL_SPLASH_STARTUP,

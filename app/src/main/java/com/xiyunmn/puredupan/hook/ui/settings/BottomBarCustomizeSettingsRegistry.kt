@@ -19,15 +19,21 @@ internal data class BottomBarCustomizeSwitchSpec(
 internal object BottomBarCustomizeSettingsRegistry {
     val specs: List<BottomBarCustomizeSwitchSpec> = listOf(
         BottomBarCustomizeSwitchSpec(
+            SettingsUserState.KEY_FLOATING_BOTTOM_BAR,
+            UiText.Settings.FLOATING_BOTTOM_BAR_LABEL,
+            UiText.Settings.FLOATING_BOTTOM_BAR_DESC,
+            BottomBarCustomizeSettingsSection.DIRECT,
+        ),
+        BottomBarCustomizeSwitchSpec(
             SettingsUserState.KEY_REPLACE_BOTTOM_AI,
             UiText.Settings.REPLACE_BOTTOM_AI_LABEL,
-            UiText.Settings.REPLACE_BOTTOM_AI_DESC,
+            null,
             BottomBarCustomizeSettingsSection.DIRECT,
         ),
         BottomBarCustomizeSwitchSpec(
             SettingsUserState.KEY_BLOCK_BOTTOM_BADGE,
             UiText.Settings.BLOCK_BOTTOM_BADGE_LABEL,
-            UiText.Settings.BLOCK_BOTTOM_BADGE_DESC,
+            null,
             BottomBarCustomizeSettingsSection.DIRECT,
         ),
         BottomBarCustomizeSwitchSpec(

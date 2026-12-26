@@ -19,6 +19,7 @@ import com.xiyunmn.puredupan.hook.feature.baidu.domestic.performance.DomesticThu
 import com.xiyunmn.puredupan.hook.feature.baidu.domestic.performance.DomesticVideoAdPreloadBlockHook
 import com.xiyunmn.puredupan.hook.feature.baidu.domestic.startup.DomesticSplashAdBlockHook
 import com.xiyunmn.puredupan.hook.feature.baidu.domestic.ui.DomesticBottomAiTabReplaceHook
+import com.xiyunmn.puredupan.hook.feature.baidu.domestic.ui.DomesticFloatingHomeIconHook
 import com.xiyunmn.puredupan.hook.feature.baidu.domestic.ui.DomesticGameCenterRemoveHook
 import com.xiyunmn.puredupan.hook.feature.baidu.domestic.ui.DomesticGameCenterRuntimeBlockHook
 import com.xiyunmn.puredupan.hook.feature.baidu.domestic.ui.DomesticAboutMeAiCoinHideHook
@@ -218,6 +219,10 @@ internal object BaiduDomesticPostAttachHookSpecs {
     )
 
     val middleLead = listOf(
+        HookSpec("DomesticFloatingHomeIconHook", { context, settings, _ ->
+            context.isMain && settings.isBottomBarCustomEnabled && settings.isFloatingBottomBarEnabled &&
+                !settings.isBottomBarTabHomeHidden
+        }, featureKey = FeatureKeys.KEY_FLOATING_BOTTOM_BAR) { cl -> DomesticFloatingHomeIconHook.hook(cl) },
         HookSpec("DomesticBottomAiTabReplaceHook", { context, settings, _ ->
             context.isMain &&
                 settings.isBottomBarCustomEnabled &&

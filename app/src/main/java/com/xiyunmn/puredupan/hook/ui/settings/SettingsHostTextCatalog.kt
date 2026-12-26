@@ -139,10 +139,6 @@ internal object SettingsHostTextCatalog {
                 "专属权益",
                 "隐藏会员卡片第三张专属权益卡片；当等级福利与专属权益同时隐藏时，会一并隐藏分隔线",
             )
-            this[SettingsUserState.KEY_BLOCK_BOTTOM_BADGE] = text(
-                "共享红色角标",
-                "移除底部导航栏「共享」右上角红色数字角标",
-            )
             this[SettingsUserState.KEY_PERFORMANCE_OPTIMIZE] = text(
                 UiText.Settings.PERFORMANCE_OPTIMIZE_LABEL,
                 UiText.Settings.PERFORMANCE_OPTIMIZE_DESC,
@@ -520,13 +516,17 @@ internal object SettingsHostTextCatalog {
                 UiText.Settings.CUSTOM_BOTTOM_BAR_LABEL,
                 UiText.Settings.CUSTOM_BOTTOM_BAR_DESC,
             ),
+            SettingsUserState.KEY_FLOATING_BOTTOM_BAR to text(
+                UiText.Settings.FLOATING_BOTTOM_BAR_LABEL,
+                UiText.Settings.FLOATING_BOTTOM_BAR_DESC,
+            ),
             SettingsUserState.KEY_REPLACE_BOTTOM_AI to text(
                 UiText.Settings.REPLACE_BOTTOM_AI_LABEL,
-                UiText.Settings.REPLACE_BOTTOM_AI_DESC,
+                null,
             ),
             SettingsUserState.KEY_BLOCK_BOTTOM_BADGE to text(
                 UiText.Settings.BLOCK_BOTTOM_BADGE_LABEL,
-                UiText.Settings.BLOCK_BOTTOM_BADGE_DESC,
+                null,
             ),
             SettingsUserState.KEY_HIDE_TAB_HOME to text(
                 UiText.Settings.BOTTOM_BAR_HIDE_TAB_HOME_LABEL,

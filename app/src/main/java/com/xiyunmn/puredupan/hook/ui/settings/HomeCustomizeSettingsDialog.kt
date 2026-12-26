@@ -3,17 +3,11 @@ package com.xiyunmn.puredupan.hook.ui.settings
 import android.app.AlertDialog
 import android.content.Context
 import android.content.SharedPreferences
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.LinearLayout
-import android.widget.TextView
 import com.xiyunmn.puredupan.hook.core.XposedCompat
 import com.xiyunmn.puredupan.hook.settings.registry.SettingsUserState
 import com.xiyunmn.puredupan.hook.settings.runtime.SettingsRuntimeSession
-import com.xiyunmn.puredupan.hook.ui.UiStyle
 import com.xiyunmn.puredupan.hook.ui.UiText
 import com.xiyunmn.puredupan.hook.ui.settings.PageCustomizeSettingsDialogs.LOG_TAG
 import com.xiyunmn.puredupan.hook.ui.settings.PageCustomizeSettingsRows.collectSwitchesByKey
@@ -75,13 +69,13 @@ internal object HomeCustomizeSettingsDialog {
             )
             var selectedTopBarLockMode = SettingsUserState.readHomeTopBarLockMode(prefs)
             var onTopBarLockModeChanged: (() -> Unit)? = null
-            val topBarLockModeSelector = createBinaryHighlightSelectorRow(
+            val topBarLockModeSelector = SettingsDialogLayout.createHighlightSelectorRow(
                 context = context,
                 padding = padding,
-                leftLabel = UiText.Settings.HOME_TOP_BAR_LOCK_COMPACT_LABEL,
-                leftValue = SettingsUserState.HOME_TOP_BAR_LOCK_MODE_COMPACT,
-                rightLabel = UiText.Settings.HOME_TOP_BAR_LOCK_EXPANDED_LABEL,
-                rightValue = SettingsUserState.HOME_TOP_BAR_LOCK_MODE_EXPANDED,
+                options = listOf(
+                    UiText.Settings.HOME_TOP_BAR_LOCK_COMPACT_LABEL to SettingsUserState.HOME_TOP_BAR_LOCK_MODE_COMPACT,
+                    UiText.Settings.HOME_TOP_BAR_LOCK_EXPANDED_LABEL to SettingsUserState.HOME_TOP_BAR_LOCK_MODE_EXPANDED,
+                ),
                 initialValue = selectedTopBarLockMode,
                 onSelected = { mode ->
                     selectedTopBarLockMode = mode
@@ -104,7 +98,7 @@ internal object HomeCustomizeSettingsDialog {
                         entry.key == SettingsUserState.KEY_HOME_TOP_BAR_LOCK_ENABLED &&
                         settingsSession.isFeatureVisible(SettingsUserState.KEY_HOME_TOP_BAR_LOCK_MODE)
                     ) {
-                        add(topBarLockModeSelector.row)
+                        add(topBarLockModeSelector)
                     }
                 }
             }
@@ -185,7 +179,7 @@ internal object HomeCustomizeSettingsDialog {
                 switchesByKey[SettingsUserState.KEY_HOME_TOP_BAR_LOCK_ENABLED]
             fun updateTopBarLockModeSelectorEnabled() {
                 setViewTreeEnabled(
-                    topBarLockModeSelector.row,
+                    topBarLockModeSelector,
                     topBarLockSwitch?.isChecked == true,
                 )
             }
@@ -270,77 +264,6 @@ internal object HomeCustomizeSettingsDialog {
         } catch (t: Throwable) {
             XposedCompat.logW("$LOG_TAG showHome failed: ${t.message}")
         }
-    }
-
-    private class BinaryHighlightSelectorRow(
-        val row: LinearLayout,
-    )
-
-    /** 左右排布、高亮选中态的双选项分段控件，跟随宿主主题实时重绘。 */
-    private fun createBinaryHighlightSelectorRow(
-        context: Context,
-        padding: Int,
-        leftLabel: String,
-        leftValue: String,
-        rightLabel: String,
-        rightValue: String,
-        initialValue: String,
-        onSelected: (String) -> Unit,
-    ): BinaryHighlightSelectorRow {
-        val density = context.resources.displayMetrics.density
-        var currentValue = initialValue
-        val row = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, (4 * density).toInt(), 0, (padding * 0.6f).toInt())
-        }
-
-        val buttons = mutableListOf<Pair<String, TextView>>()
-        fun styleOption(view: TextView, selected: Boolean, tokens: UiStyle.Tokens) {
-            val strokePx = ((if (selected) 1.5f else 1f) * density).toInt().coerceAtLeast(1)
-            view.background = GradientDrawable().apply {
-                cornerRadius = 10f * density
-                setColor(if (selected) tokens.accentSoft else tokens.surfaceAlt)
-                setStroke(strokePx, if (selected) tokens.accent else tokens.divider)
-            }
-            view.setTextColor(if (selected) tokens.accent else tokens.textSecondary)
-            view.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        }
-
-        fun repaintAll() {
-            val tokens = UiStyle.tokens(context)
-            buttons.forEach { (value, button) ->
-                styleOption(button, value == currentValue, tokens)
-            }
-        }
-
-        listOf(leftLabel to leftValue, rightLabel to rightValue).forEachIndexed { index, (label, value) ->
-            val optionView = TextView(context).apply {
-                text = label
-                textSize = 14f
-                gravity = Gravity.CENTER
-                includeFontPadding = false
-                isClickable = true
-                isFocusable = true
-                UiStyle.bindTheme(this) { tokens ->
-                    styleOption(this, value == currentValue, tokens)
-                }
-                setOnClickListener {
-                    if (currentValue != value) {
-                        currentValue = value
-                        repaintAll()
-                        onSelected(value)
-                    }
-                }
-            }
-            buttons += value to optionView
-            row.addView(
-                optionView,
-                LinearLayout.LayoutParams(0, (44 * density).toInt(), 1f).apply {
-                    if (index > 0) marginStart = (8 * density).toInt()
-                },
-            )
-        }
-        return BinaryHighlightSelectorRow(row)
     }
 
     private fun setViewTreeEnabled(root: View, enabled: Boolean) {

@@ -1,5 +1,7 @@
 package com.xiyunmn.puredupan.hook.host.features.baidu
 
+import com.xiyunmn.puredupan.hook.config.model.BarSlider
+import com.xiyunmn.puredupan.hook.config.model.BarToggle
 import com.xiyunmn.puredupan.hook.config.model.FeatureKeys
 import com.xiyunmn.puredupan.hook.config.model.MarketingPopup
 
@@ -217,11 +219,12 @@ internal object BaiduFeatureSets {
     private val baiduSharedBottomBarCustomize = listOf(
         FeatureKeys.KEY_BLOCK_BOTTOM_BADGE,
         FeatureKeys.KEY_CUSTOM_BOTTOM_BAR,
+        FeatureKeys.KEY_FLOATING_BOTTOM_BAR,
         FeatureKeys.KEY_HIDE_TAB_HOME,
         FeatureKeys.KEY_HIDE_TAB_FILE,
         FeatureKeys.KEY_HIDE_TAB_SHARE,
         FeatureKeys.KEY_HIDE_TAB_MINE,
-    )
+    ) + BarSlider.entries.map { it.key } + BarToggle.entries.map { it.key }
 
     private val baiduSharedPerformanceCustomize = listOf(
         FeatureKeys.KEY_PERFORMANCE_OPTIMIZE,

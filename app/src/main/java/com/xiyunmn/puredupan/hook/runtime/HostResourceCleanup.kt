@@ -2,6 +2,7 @@ package com.xiyunmn.puredupan.hook.runtime
 
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.Home26CustomizeHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeCustomizeHook
+import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.floatingbar.FloatingBottomBarHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeSaveCardBindingResolver
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeSavedHistoryCache
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeSavedHistoryClient
@@ -30,6 +31,7 @@ internal object HostResourceCleanup {
     fun exportState(): ArrayList<Array<Any?>> = arrayListOf<Array<Any?>>().apply {
         addAll(HomeCustomizeHook.exportState())
         addAll(Home26CustomizeHook.exportState())
+        addAll(FloatingBottomBarHook.exportState())
     }
 
     fun prepareState(targets: List<Array<Any?>>, cl: ClassLoader) {
@@ -39,6 +41,7 @@ internal object HostResourceCleanup {
     fun restoreState(targets: List<Array<Any?>>, cl: ClassLoader) {
         HomeCustomizeHook.restoreState(targets, cl)
         Home26CustomizeHook.restoreState(targets, cl)
+        FloatingBottomBarHook.restoreState(targets)
     }
 
     fun disposeForReload(failures: HotReloadFailures) {
@@ -51,6 +54,7 @@ internal object HostResourceCleanup {
         failures.run("HomeCustomizeHook") { HomeCustomizeHook.disposeForReload(failures) }
         failures.run("Home26CustomizeHook") { Home26CustomizeHook.disposeForReload(failures) }
         failures.run("HomeSaveCardBindingResolver") { HomeSaveCardBindingResolver.disposeForReload() }
+        failures.run("FloatingBottomBarHook") { FloatingBottomBarHook.disposeForReload(failures) }
         failures.run("HomeUiModeRuntime") { HomeUiModeRuntime.disposeForReload() }
         failures.run("HomeSavedHistoryCache") { HomeSavedHistoryCache.disposeForReload() }
         failures.run("DomesticMemberCardCustomizeHook") { DomesticMemberCardCustomizeHook.disposeForReload() }

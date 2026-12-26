@@ -3,18 +3,15 @@ package com.xiyunmn.puredupan.hook.ui.settings
 import android.app.AlertDialog
 import android.content.Context
 import android.content.SharedPreferences
-import android.graphics.Typeface
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.Switch
-import android.widget.TextView
 import android.widget.Toast
 import com.xiyunmn.puredupan.hook.core.XposedCompat
 import com.xiyunmn.puredupan.hook.settings.registry.SettingsUserState
 import com.xiyunmn.puredupan.hook.settings.runtime.SettingsRuntimeSession
-import com.xiyunmn.puredupan.hook.ui.UiStyle
-import com.xiyunmn.puredupan.hook.ui.UiText
+import com.xiyunmn.puredupan.hook.ui.UiText.Settings as Text
+import com.xiyunmn.puredupan.hook.ui.settings.PageCustomizeSettingsRows.visibleRows
 
 internal object BottomBarCustomizeSettingsDialog {
     private const val LOG_TAG = "[BottomBarCustomizeSettingsDialog]"
@@ -25,116 +22,106 @@ internal object BottomBarCustomizeSettingsDialog {
         settingsSession: SettingsRuntimeSession,
         texts: SettingsTextResolver,
     ) {
+        if (!settingsSession.isFeatureVisible(SettingsUserState.KEY_CUSTOM_BOTTOM_BAR)) return
         try {
-            if (!settingsSession.isFeatureVisible(SettingsUserState.KEY_CUSTOM_BOTTOM_BAR)) {
-                XposedCompat.logW("$LOG_TAG show skipped: unsupported host")
-                return
-            }
             val density = context.resources.displayMetrics.density
             val padding = (16 * density).toInt()
-
-            val root = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(padding, padding, padding, 0)
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                )
-            }
-
-            val bottomBarGroups = BottomBarSettingsItemsBuilder.bottomBarCustomizeGroups(
-                prefs = prefs,
-                texts = texts,
-                isFeatureVisible = settingsSession::isFeatureVisible,
+            val groups = BottomBarSettingsItemsBuilder.bottomBarCustomizeGroups(
+                prefs, texts, settingsSession::isFeatureVisible,
             )
-            val bottomBarItems = bottomBarGroups.directItems + bottomBarGroups.tabSection.items
-            val rowsByKey = linkedMapOf<String, View>()
-            for (entry in bottomBarItems) {
-                val item = entry.item
-                rowsByKey[entry.key] = SettingsSwitchRows.create(
-                    context = context,
-                    prefs = prefs,
-                    label = item.label,
-                    description = item.description,
-                    prefKey = item.prefKey,
-                    padding = padding,
-                    enabled = item.supported,
-                    defaultValue = item.defaultValue,
-                    actionIcon = item.actionIcon,
-                    onActionClick = item.onActionClick,
-                    linkedPrefKeys = item.linkedPrefKeys,
-                    showSwitch = item.showSwitch,
-                )
+            val floating = SettingsUserState.KEY_FLOATING_BOTTOM_BAR
+            val items = (groups.directItems + groups.tabSection.items).filter { it.item.visible }
+            val rows = PageCustomizeSettingsRows.createRowsByKey(context, prefs, padding, items)
+            val switches = PageCustomizeSettingsRows.collectSwitchesByKey(rows).mapValues { checkNotNull(it.value) }
+            for ((key, row) in rows) {
+                val switch = switches.getValue(key)
+                row.minimumHeight = (46 * density).toInt()
+                row.setOnClickListener { switch.toggle() }
             }
-            SettingsDialogLayout.addVisibleRows(
-                root,
-                bottomBarGroups.directItems
-                    .filter { it.item.visible }
-                    .mapNotNull { rowsByKey[it.key] },
+
+            val body = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(padding, 0, padding, 0)
+            }
+            rows[floating]?.let(body::addView)
+            val controlsIndex = body.childCount
+            val scroll = SettingsDialogLayout.createDialogScrollContainer(context, body)
+            val directRows = groups.directItems.filter { it.key != floating }.visibleRows(rows)
+            SettingsDialogLayout.addTitledSection(
+                body, context, padding,
+                SettingsDialogLayout.createSectionTitle(context, padding, Text.FLOATING_BAR_TABS),
+                directRows, addDividerBefore = true,
             )
             SettingsDialogLayout.addTitledSection(
-                root = root,
-                context = context,
-                padding = padding,
-                titleView = TextView(context).apply {
-                    text = bottomBarGroups.tabSection.title
-                    textSize = 12.5f
-                    letterSpacing = 0.04f
-                    UiStyle.bindTheme(this) { tokens -> setTextColor(tokens.accent) }
-                    typeface = Typeface.DEFAULT_BOLD
-                    includeFontPadding = false
-                    setPadding(0, (padding * 0.45f).toInt(), 0, (padding * 0.2f).toInt())
-                },
-                rows = bottomBarGroups.tabSection.items
-                    .filter { it.item.visible }
-                    .mapNotNull { rowsByKey[it.key] },
-                addDividerBefore = root.childCount > 0,
+                body, context, padding,
+                SettingsDialogLayout.createSectionTitle(context, padding, groups.tabSection.title),
+                tabRows(context, groups.tabSection.items.visibleRows(rows), padding),
+                addDividerBefore = true,
             )
 
-            val switchesByKey = linkedMapOf<String, Switch?>()
-            for (entry in bottomBarItems) {
-                switchesByKey[entry.key] = rowsByKey[entry.key]?.let {
-                    SettingsSwitchRows.findSwitchView(it)
+            val dialog = AlertDialog.Builder(context, SettingsDialogWindows.themeFor(context))
+                .setTitle(Text.BOTTOM_BAR_DIALOG_TITLE)
+                .setView(scroll)
+                .setNeutralButton(Text.FLOATING_BAR_RESET, null)
+                .setPositiveButton(Text.DONE, null)
+                .create()
+            var controls: FloatingBarControls? = null
+            fun updateControls() {
+                val enabled = switches[floating]?.isChecked == true
+                if (enabled && controls == null) {
+                    controls = FloatingBarControls(context, prefs, padding).also {
+                        body.addView(it.view, controlsIndex)
+                    }
                 }
-            }
-            if (switchesByKey.values.any { it == null }) {
-                XposedCompat.logW("$LOG_TAG show failed: switch view missing")
-                return
+                controls?.show(enabled)
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.visibility = if (enabled) View.VISIBLE else View.GONE
             }
 
-            val dialog = AlertDialog.Builder(context, SettingsDialogWindows.themeFor(context))
-                .setTitle(UiText.Settings.BOTTOM_BAR_DIALOG_TITLE)
-                .setView(SettingsDialogLayout.createDialogScrollContainer(context, root))
-                .setPositiveButton(UiText.Settings.DONE, null)
-                .create()
             var reverting = false
-            switchesByKey.values.filterNotNull().forEach { changedSwitch ->
+            switches.forEach { (key, changedSwitch) ->
                 changedSwitch.setOnCheckedChangeListener { _, checked ->
                     if (reverting) return@setOnCheckedChangeListener
-                    val saveValues = BottomBarSettingsItemsBuilder.bottomBarCustomizeSaveValues(
+                    val values = BottomBarSettingsItemsBuilder.bottomBarCustomizeSaveValues(
                         isFeatureVisible = settingsSession::isFeatureVisible,
-                        isChecked = { key -> switchesByKey[key]?.isChecked == true },
+                        isChecked = { switches[it]?.isChecked == true },
                     )
-                    if (!saveValues.hasVisibleTab) {
+                    if (!values.hasVisibleTab) {
                         reverting = true
                         changedSwitch.isChecked = !checked
                         reverting = false
-                        Toast.makeText(
-                            context,
-                            UiText.Settings.BOTTOM_BAR_AT_LEAST_ONE,
-                            Toast.LENGTH_SHORT,
-                        ).show()
+                        Toast.makeText(context, Text.BOTTOM_BAR_AT_LEAST_ONE, Toast.LENGTH_SHORT).show()
                         return@setOnCheckedChangeListener
                     }
-                    BottomBarSettingsItemsBuilder.putBottomBarCustomizeValues(
-                        editor = prefs.edit(),
-                        values = saveValues,
-                    ).apply()
+                    BottomBarSettingsItemsBuilder.putBottomBarCustomizeValues(prefs.edit(), values).apply()
+                    if (key == floating) updateControls()
                 }
             }
+            scroll.setOnScrollChangeListener { _, _, _, _, _ -> controls?.updateViewport() }
+            SettingsReloadCleanup.onDispose(dialog) {
+                scroll.setOnScrollChangeListener(null)
+                controls?.close()
+            }
+            updateControls()
             SettingsDialogWindows.showStableSubDialog(dialog, density, LOG_TAG)
-        } catch (t: Throwable) {
-            XposedCompat.logW("$LOG_TAG show failed: ${t.message}")
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener { controls?.reset() }
+            updateControls()
+        } catch (error: Throwable) {
+            XposedCompat.logW("$LOG_TAG show failed: ${error.message}")
+        }
+    }
+
+    private fun tabRows(context: Context, rows: List<View>, padding: Int): List<View> {
+        val config = context.resources.configuration
+        if (config.screenWidthDp < 340 || config.fontScale > 1.15f) return rows
+        return rows.chunked(2).map { pair ->
+            LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                pair.forEachIndexed { index, row ->
+                    addView(row, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        if (index > 0) marginStart = padding
+                    })
+                }
+            }
         }
     }
 }

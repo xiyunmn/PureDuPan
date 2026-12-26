@@ -1,5 +1,6 @@
 ﻿package com.xiyunmn.puredupan.hook.config
 
+import com.xiyunmn.puredupan.hook.config.model.FloatingBarStyle
 import com.xiyunmn.puredupan.hook.config.model.FeatureKeys
 import com.xiyunmn.puredupan.hook.config.model.MarketingPopup
 
@@ -149,6 +150,8 @@ data class SettingsSnapshot(
 
     // 底栏定制
     val isBottomBarCustomEnabled: Boolean = false,
+    val isFloatingBottomBarEnabled: Boolean = false,
+    val floatingBarStyle: FloatingBarStyle = FloatingBarStyle.defaults,
     val isBottomBarTabFileHidden: Boolean = false,
     val isBottomBarTabShareHidden: Boolean = false,
     val isBottomBarTabVipHidden: Boolean = false,

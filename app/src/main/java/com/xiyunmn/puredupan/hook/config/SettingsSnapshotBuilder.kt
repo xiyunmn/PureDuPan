@@ -1,6 +1,7 @@
 package com.xiyunmn.puredupan.hook.config
 
 import android.content.SharedPreferences
+import com.xiyunmn.puredupan.hook.config.model.FloatingBarStyle
 import com.xiyunmn.puredupan.hook.config.model.FeatureKeys
 import com.xiyunmn.puredupan.hook.config.model.MarketingPopup
 
@@ -17,6 +18,7 @@ internal object SettingsSnapshotBuilder {
         fun featureInt(key: String, defaultValue: Int): Int {
             return if (isFeatureAvailable(key)) p.getInt(key, defaultValue) else defaultValue
         }
+        val floatingEnabled = featureBoolean(FeatureKeys.KEY_FLOATING_BOTTOM_BAR)
         val selectedMarketingPopups = MarketingPopup.entries.filterTo(linkedSetOf()) { option ->
             isFeatureAvailable(option.key) && p.getBoolean(option.key, false)
         }
@@ -283,6 +285,10 @@ internal object SettingsSnapshotBuilder {
                 false,
             ),
             isBottomBarCustomEnabled = featureBoolean(FeatureKeys.KEY_CUSTOM_BOTTOM_BAR, false),
+            isFloatingBottomBarEnabled = floatingEnabled,
+            floatingBarStyle = if (floatingEnabled) {
+                FloatingBarStyle.read(p, isFeatureAvailable)
+            } else FloatingBarStyle.defaults,
             isBottomBarTabFileHidden = featureBoolean(FeatureKeys.KEY_HIDE_TAB_FILE, false),
             isBottomBarTabShareHidden = featureBoolean(FeatureKeys.KEY_HIDE_TAB_SHARE, false),
             isBottomBarTabVipHidden = featureBoolean(FeatureKeys.KEY_HIDE_TAB_VIP, false),

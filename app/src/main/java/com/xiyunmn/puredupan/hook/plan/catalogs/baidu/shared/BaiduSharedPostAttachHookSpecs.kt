@@ -16,6 +16,7 @@ import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.aboutme.AboutMeTextEnt
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.AlbumBackupBarBlockHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.BottomBarBadgeBlockHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.BottomBarStaticTabHideHook
+import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.floatingbar.FloatingBottomBarHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.DefaultStartupTabHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.DownloadOpenWithHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.FilePageCustomizeHook
@@ -83,6 +84,9 @@ internal object BaiduSharedPostAttachHookSpecs {
                             )
                     )
         }, featureKey = FeatureKeys.KEY_CUSTOM_BOTTOM_BAR) { cl -> BottomBarStaticTabHideHook.hook(cl) },
+        HookSpec("FloatingBottomBarHook", { context, settings, _ ->
+            context.isMain && settings.isBottomBarCustomEnabled && settings.isFloatingBottomBarEnabled
+        }, featureKey = FeatureKeys.KEY_FLOATING_BOTTOM_BAR) { cl -> FloatingBottomBarHook.hook(cl) },
         HookSpec("BottomBarBadgeBlockHook", { context, settings, _ ->
             context.isMain &&
                 settings.isBottomBarCustomEnabled &&

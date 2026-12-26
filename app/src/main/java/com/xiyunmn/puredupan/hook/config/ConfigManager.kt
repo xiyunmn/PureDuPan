@@ -3,6 +3,7 @@ package com.xiyunmn.puredupan.hook.config
 import android.content.Context
 import android.content.SharedPreferences
 import com.xiyunmn.puredupan.hook.config.model.FeatureAvailabilityStatus
+import com.xiyunmn.puredupan.hook.config.model.FloatingBarStyle
 import com.xiyunmn.puredupan.hook.config.model.FeatureKeys
 import com.xiyunmn.puredupan.hook.config.runtime.ConfigHostRuntime
 import com.xiyunmn.puredupan.hook.config.runtime.DexKitSettingsRuntime
@@ -555,6 +556,8 @@ object ConfigManager {
     // 底栏定制
 
     const val KEY_CUSTOM_BOTTOM_BAR = FeatureKeys.KEY_CUSTOM_BOTTOM_BAR
+    const val KEY_FLOATING_BOTTOM_BAR = FeatureKeys.KEY_FLOATING_BOTTOM_BAR
+    fun readFloatingBarStyle(prefs: SharedPreferences) = FloatingBarStyle.read(prefs, ::isFeatureAvailable)
     const val KEY_HIDE_TAB_FILE = FeatureKeys.KEY_HIDE_TAB_FILE
     const val KEY_HIDE_TAB_SHARE = FeatureKeys.KEY_HIDE_TAB_SHARE
     const val KEY_HIDE_TAB_VIP = FeatureKeys.KEY_HIDE_TAB_VIP

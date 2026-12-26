@@ -2,6 +2,9 @@ package com.xiyunmn.puredupan.hook.ui.settings
 
 import android.content.Context
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -99,7 +102,76 @@ internal object SettingsDialogLayout {
         return divider
     }
 
-    private fun createSectionTitle(
+    /** 首页顶栏形态与悬浮底栏分组共用高亮选项。 */
+    fun <T> createHighlightSelectorRow(
+        context: Context,
+        padding: Int,
+        options: List<Pair<String, T>>,
+        initialValue: T,
+        onSelected: (T) -> Unit,
+    ): LinearLayout {
+        val density = context.resources.displayMetrics.density
+        // 可见边框上下各收 4dp，保留原来的 44dp 点击区。
+        val inset = (4 * density).toInt()
+        var currentValue = initialValue
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 0, 0, padding / 8)
+        }
+
+        val buttons = mutableListOf<Pair<T, TextView>>()
+        fun styleOption(view: TextView, selected: Boolean, tokens: UiStyle.Tokens) {
+            view.isSelected = selected
+            val strokePx = ((if (selected) 1f else 0.75f) * density).toInt().coerceAtLeast(1)
+            val shape = GradientDrawable().apply {
+                cornerRadius = 8f * density
+                setColor(if (selected) tokens.accentSoft else tokens.surfaceAlt)
+                setStroke(strokePx, if (selected) tokens.accent else tokens.divider)
+            }
+            view.background = InsetDrawable(shape, 0, inset, 0, inset)
+            view.setTextColor(if (selected) tokens.accent else tokens.textSecondary)
+            view.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        }
+
+        fun repaintAll() {
+            val tokens = UiStyle.tokens(context)
+            buttons.forEach { (value, button) ->
+                styleOption(button, value == currentValue, tokens)
+            }
+        }
+
+        options.forEachIndexed { index, (label, value) ->
+            val optionView = TextView(context).apply {
+                text = label
+                textSize = 13f
+                minimumHeight = (44 * density).toInt()
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                isClickable = true
+                isFocusable = true
+                UiStyle.bindTheme(this) { tokens ->
+                    styleOption(this, value == currentValue, tokens)
+                }
+                setOnClickListener {
+                    if (currentValue != value) {
+                        currentValue = value
+                        repaintAll()
+                        onSelected(value)
+                    }
+                }
+            }
+            buttons += value to optionView
+            row.addView(
+                optionView,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (index > 0) marginStart = (8 * density).toInt()
+                },
+            )
+        }
+        return row
+    }
+
+    fun createSectionTitle(
         context: Context,
         padding: Int,
         title: String,

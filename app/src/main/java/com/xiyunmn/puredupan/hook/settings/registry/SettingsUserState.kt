@@ -215,6 +215,8 @@ internal object SettingsUserState {
     const val KEY_BLOCK_INTL_ALBUM_AI_INIT = ConfigManager.KEY_BLOCK_INTL_ALBUM_AI_INIT
     const val KEY_PERFORMANCE_OPTIMIZE = ConfigManager.KEY_PERFORMANCE_OPTIMIZE
     const val KEY_CUSTOM_BOTTOM_BAR = ConfigManager.KEY_CUSTOM_BOTTOM_BAR
+    const val KEY_FLOATING_BOTTOM_BAR = ConfigManager.KEY_FLOATING_BOTTOM_BAR
+    fun readFloatingBarStyle(prefs: SharedPreferences) = ConfigManager.readFloatingBarStyle(prefs)
     const val KEY_HIDE_TAB_FILE = ConfigManager.KEY_HIDE_TAB_FILE
     const val KEY_HIDE_TAB_SHARE = ConfigManager.KEY_HIDE_TAB_SHARE
     const val KEY_HIDE_TAB_VIP = ConfigManager.KEY_HIDE_TAB_VIP
