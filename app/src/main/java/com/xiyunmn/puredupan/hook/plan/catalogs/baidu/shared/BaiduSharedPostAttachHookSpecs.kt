@@ -20,6 +20,8 @@ import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.floatingbar.FloatingBo
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.DefaultStartupTabHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.DownloadOpenWithHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.FilePageCustomizeHook
+import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.FilePageRowsHook
+import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.folder.FolderSizeHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.Home26CustomizeHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeCustomizeHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.NewHomeFabRemoveHook
@@ -111,6 +113,14 @@ internal object BaiduSharedPostAttachHookSpecs {
                 settings.isFilePageCustomizeEnabled &&
                 derived.hasFilePageCustomizeOption
         }, featureKey = FeatureKeys.KEY_FILE_PAGE_CUSTOMIZE) { cl -> FilePageCustomizeHook.hook(cl) },
+        HookSpec("FolderSizeHook", { context, settings, _ ->
+            context.isMain && settings.isFilePageCustomizeEnabled &&
+                (settings.isFolderSizeShown || settings.isFolderFollowingFileSort)
+        }, featureKey = FeatureKeys.KEY_FILE_PAGE_CUSTOMIZE) { cl -> FolderSizeHook.hook(cl) },
+        HookSpec("FilePageRowsHook", { context, settings, _ ->
+            context.isMain && settings.isFilePageCustomizeEnabled &&
+                (settings.isFolderSizeShown || settings.isFolderFollowingFileSort || settings.isFilePageIconFixEnabled)
+        }, featureKey = FeatureKeys.KEY_FILE_PAGE_CUSTOMIZE) { cl -> FilePageRowsHook.hook(cl) },
     )
 
     val myPage = listOf(

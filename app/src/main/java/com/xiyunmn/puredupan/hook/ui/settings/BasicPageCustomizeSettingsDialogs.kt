@@ -27,6 +27,7 @@ internal object BasicPageCustomizeSettingsDialogs {
         actionName = "showFilePage",
         featureKey = SettingsUserState.KEY_FILE_PAGE_CUSTOMIZE,
         dialogTitle = UiText.Settings.FILE_PAGE_CUSTOMIZE_DIALOG_TITLE,
+        sectionTitle = FilePageCustomizeSettingsRegistry::sectionTitle,
         buildItems = PageCustomizeSettingsItemsBuilder::filePageCustomizeItems,
         putValues = PageCustomizeSettingsItemsBuilder::putFilePageCustomizeValues,
     )
@@ -73,6 +74,7 @@ internal object BasicPageCustomizeSettingsDialogs {
         actionName: String,
         featureKey: String,
         dialogTitle: String,
+        sectionTitle: (String) -> String = { UiText.Settings.CUSTOM_HIDE_WIDGET_SECTION_TITLE },
         buildItems: (SharedPreferences, SettingsTextResolver, (String) -> Boolean) -> List<KeyedSwitchItem>,
         putValues: (SharedPreferences.Editor, (String) -> Boolean, (String) -> Boolean) -> SharedPreferences.Editor,
     ) {
@@ -87,13 +89,16 @@ internal object BasicPageCustomizeSettingsDialogs {
             val root = createDialogRoot(context, padding)
             val items = buildItems(prefs, texts, settingsSession::isFeatureVisible)
             val rowsByKey = createRowsByKey(context, prefs, padding, items)
-            SettingsDialogLayout.addTitledSection(
-                root = root,
-                context = context,
-                padding = padding,
-                titleView = SettingsDialogLayout.createCustomHideWidgetSectionTitle(context, padding),
-                rows = items.visibleRows(rowsByKey),
-            )
+            for ((title, group) in items.groupBy { sectionTitle(it.key) }) {
+                SettingsDialogLayout.addTitledSection(
+                    root = root,
+                    context = context,
+                    padding = padding,
+                    titleView = SettingsDialogLayout.createSectionTitle(context, padding, title),
+                    rows = group.visibleRows(rowsByKey),
+                    addDividerBefore = root.childCount > 0,
+                )
+            }
 
             val switchesByKey = collectSwitchesByKey(rowsByKey)
             if (switchesByKey.values.any { it == null }) {

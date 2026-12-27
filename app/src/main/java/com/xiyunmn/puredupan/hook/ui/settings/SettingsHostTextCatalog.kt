@@ -318,6 +318,18 @@ internal object SettingsHostTextCatalog {
                 UiText.Settings.FILE_PAGE_CUSTOMIZE_LABEL,
                 UiText.Settings.FILE_PAGE_CUSTOMIZE_DESC,
             ),
+            SettingsUserState.KEY_SHOW_FOLDER_SIZE to text(
+                UiText.Settings.SHOW_FOLDER_SIZE_LABEL,
+                UiText.Settings.SHOW_FOLDER_SIZE_DESC,
+            ),
+            SettingsUserState.KEY_FOLDER_FOLLOW_FILE_SORT to text(
+                UiText.Settings.FOLDER_FOLLOW_FILE_SORT_LABEL,
+                UiText.Settings.FOLDER_FOLLOW_FILE_SORT_DESC,
+            ),
+            SettingsUserState.KEY_FIX_FILE_PAGE_ICONS to text(
+                UiText.Settings.FIX_FILE_PAGE_ICONS_LABEL,
+                UiText.Settings.FIX_FILE_PAGE_ICONS_DESC,
+            ),
             SettingsUserState.KEY_HIDE_FILE_PAGE_BOTTOM_SAFETY_TIP to text(
                 UiText.Settings.HIDE_FILE_PAGE_BOTTOM_SAFETY_TIP_LABEL,
                 UiText.Settings.HIDE_FILE_PAGE_BOTTOM_SAFETY_TIP_DESC,

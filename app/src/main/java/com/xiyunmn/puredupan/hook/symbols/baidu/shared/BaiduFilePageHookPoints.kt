@@ -1,6 +1,44 @@
 package com.xiyunmn.puredupan.hook.symbols.baidu.shared
 
+import android.content.Context
+import android.view.View
+import com.xiyunmn.puredupan.hook.core.XposedCompat
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
+
 internal object BaiduFilePageHookPoints {
+    private const val FILE_TYPE = "com.baidu.netdisk.base.utils.FileType"
+    private const val GLIDE = "com.netdisk.glide.Glide"
+    private const val REQUEST_MANAGER = "com.netdisk.glide.RequestManager"
+
+    class Icons(val typeIcon: Method, val glide: Method, val clear: Method, val paused: Method)
+
+    fun icons(cl: ClassLoader): Icons? {
+        val type = XposedCompat.findMethodOrNull(FILE_TYPE, cl, "getTsBgType", String::class.java, Boolean::class.javaPrimitiveType!!)
+            ?.takeIf { Modifier.isStatic(it.modifiers) && it.returnType == Integer.TYPE } ?: return null
+        val glide = XposedCompat.findMethodOrNull(GLIDE, cl, "with", Context::class.java)
+            ?.takeIf { Modifier.isStatic(it.modifiers) && it.returnType.name == REQUEST_MANAGER } ?: return null
+        val clear = XposedCompat.findMethodOrNull(glide.returnType, "clear", View::class.java)
+            ?.takeIf { !Modifier.isStatic(it.modifiers) && it.returnType == Void.TYPE } ?: return null
+        val paused = XposedCompat.findMethodOrNull(glide.returnType, "isPaused")
+            ?.takeIf { !Modifier.isStatic(it.modifiers) && it.returnType == java.lang.Boolean.TYPE } ?: return null
+        return Icons(type, glide, clear, paused)
+    }
+
+    fun cancelThumbnail(type: Class<*>): Method? =
+        XposedCompat.findMethodOrNull(type, "cancel")?.takeIf {
+            !Modifier.isStatic(it.modifiers) && it.returnType == Void.TYPE
+        }
+
+    const val CLOUD_FILE = "com.baidu.netdisk.cloudfile.io.model.CloudFile"
+    const val CLOUD_FILE_DIFF_CONFIG = "com.baidu.netdisk.cloudfile.storage.config.CloudFileDiffConfig"
+    const val BASE_NETDISK_FRAGMENT = "com.baidu.netdisk.ui.cloudfile.BaseNetdiskFragment"
+    const val MY_NETDISK_ADAPTER = "com.baidu.netdisk.ui.cloudfile.MyNetdiskAdapter"
+    const val OBJECT_CURSOR_LOADER = "com.baidu.netdisk.db.cursor.ObjectCursorLoader"
+    const val FILE_LIST_LOADER = "com.baidu.netdisk.filelist.repository.CloudFileListLoader"
+    const val FILE_LIST_ADAPTER = "com.baidu.netdisk.filelist.view.FileListAdapter"
+    const val RECYCLER_VIEW_HOLDER = "androidx.recyclerview.widget.RecyclerView\$ViewHolder"
+
     const val FILE_LIST_TOOLBAR_HEADER =
         "com.baidu.netdisk.allfiles.listfragment.extraview.header.FileListToolBarHeader"
     const val FILE_LIST_TOOLBAR_HEADER_VIEW =

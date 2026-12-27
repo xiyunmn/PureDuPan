@@ -104,6 +104,9 @@ object ConfigManager {
     const val KEY_HOME_LINK_ITEM_LIMIT_ENABLED = FeatureKeys.KEY_HOME_LINK_ITEM_LIMIT_ENABLED
     const val KEY_HOME_LINK_ITEM_LIMIT = FeatureKeys.KEY_HOME_LINK_ITEM_LIMIT
     const val KEY_FILE_PAGE_CUSTOMIZE = FeatureKeys.KEY_FILE_PAGE_CUSTOMIZE
+    const val KEY_SHOW_FOLDER_SIZE = FeatureKeys.KEY_SHOW_FOLDER_SIZE
+    const val KEY_FOLDER_FOLLOW_FILE_SORT = FeatureKeys.KEY_FOLDER_FOLLOW_FILE_SORT
+    const val KEY_FIX_FILE_PAGE_ICONS = FeatureKeys.KEY_FIX_FILE_PAGE_ICONS
     const val KEY_HIDE_FILE_PAGE_BOTTOM_SAFETY_TIP = FeatureKeys.KEY_HIDE_FILE_PAGE_BOTTOM_SAFETY_TIP
     const val KEY_DOWNLOAD_PAGE_CUSTOMIZE = FeatureKeys.KEY_DOWNLOAD_PAGE_CUSTOMIZE
     const val KEY_HIDE_DOWNLOAD_PAGE_GAME_GUIDE = FeatureKeys.KEY_HIDE_DOWNLOAD_PAGE_GAME_GUIDE
@@ -264,6 +267,9 @@ object ConfigManager {
     val isHomeLinkItemLimitEnabled: Boolean get() = settingsSnapshot.isHomeLinkItemLimitEnabled
     val homeLinkItemLimit: Int get() = settingsSnapshot.homeLinkItemLimit
     val isFilePageCustomizeEnabled: Boolean get() = settingsSnapshot.isFilePageCustomizeEnabled
+    val isFolderSizeShown: Boolean get() = settingsSnapshot.isFolderSizeShown
+    val isFolderFollowingFileSort: Boolean get() = settingsSnapshot.isFolderFollowingFileSort
+    val isFilePageIconFixEnabled: Boolean get() = settingsSnapshot.isFilePageIconFixEnabled
     val isFilePageBottomSafetyTipHidden: Boolean get() = settingsSnapshot.isFilePageBottomSafetyTipHidden
     val isDownloadPageCustomizeEnabled: Boolean get() = settingsSnapshot.isDownloadPageCustomizeEnabled
     val isDownloadPageGameGuideHidden: Boolean get() = settingsSnapshot.isDownloadPageGameGuideHidden

@@ -268,6 +268,15 @@ internal object HookSettings {
     val isFilePageCustomizeEnabled: Boolean
         get() = ConfigManager.isFilePageCustomizeEnabled
 
+    val isFolderSizeShown: Boolean
+        get() = ConfigManager.isFolderSizeShown
+
+    val isFolderFollowingFileSort: Boolean
+        get() = ConfigManager.isFolderFollowingFileSort
+
+    val isFilePageIconFixEnabled: Boolean
+        get() = ConfigManager.isFilePageIconFixEnabled
+
     val isFilePageBottomSafetyTipHidden: Boolean
         get() = ConfigManager.isFilePageBottomSafetyTipHidden
 

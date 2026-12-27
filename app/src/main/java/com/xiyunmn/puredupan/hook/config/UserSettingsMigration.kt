@@ -58,6 +58,9 @@ internal object UserSettingsMigration {
             FeatureKeys.KEY_HOME_LINK_ITEM_LIMIT_ENABLED,
         ),
         FeatureKeys.KEY_FILE_PAGE_CUSTOMIZE to listOf(
+            FeatureKeys.KEY_SHOW_FOLDER_SIZE,
+            FeatureKeys.KEY_FOLDER_FOLLOW_FILE_SORT,
+            FeatureKeys.KEY_FIX_FILE_PAGE_ICONS,
             FeatureKeys.KEY_HIDE_FILE_PAGE_BOTTOM_SAFETY_TIP,
             FeatureKeys.KEY_BLOCK_ALBUM_BACKUP_BAR,
             FeatureKeys.KEY_BLOCK_TRANSFER_SVIP_CARD,

@@ -162,6 +162,9 @@ internal object BaiduFeatureSets {
 
     private val baiduSharedFilePageCustomize = listOf(
         FeatureKeys.KEY_FILE_PAGE_CUSTOMIZE,
+        FeatureKeys.KEY_SHOW_FOLDER_SIZE,
+        FeatureKeys.KEY_FOLDER_FOLLOW_FILE_SORT,
+        FeatureKeys.KEY_FIX_FILE_PAGE_ICONS,
         FeatureKeys.KEY_BLOCK_ALBUM_BACKUP_BAR,
         FeatureKeys.KEY_HIDE_FILE_PAGE_BOTTOM_SAFETY_TIP,
         FeatureKeys.KEY_BLOCK_TRANSFER_SVIP_CARD,

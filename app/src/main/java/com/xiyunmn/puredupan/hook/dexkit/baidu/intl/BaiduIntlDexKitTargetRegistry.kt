@@ -17,6 +17,7 @@ import com.xiyunmn.puredupan.hook.feature.baidu.intl.ui.IntlAlbumBackupBarFactor
 import com.xiyunmn.puredupan.hook.feature.baidu.intl.ui.membercard.IntlAboutMeTopFragmentDexKitResolver
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeRecentItemLimitDexKitResolver
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.DownloadOpenWithBindingsResolver
+import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.folder.FolderSizeIndexResolver
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.aboutme.AboutMeMiddleViewHolderDexKitResolver
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.video.BaiduVideoQualityUnlockDexKitResolver
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.video.BaiduVideoSpeedUnlockDexKitResolver
@@ -26,6 +27,12 @@ import com.xiyunmn.puredupan.hook.feature.baidu.shared.storage.IntlStorageBindin
 
 internal object BaiduIntlDexKitTargetRegistry : DexKitTargetRegistry {
     override val descriptors = listOf(
+        DexKitTargetDescriptor(
+            id = FolderSizeIndexResolver.CACHE_ID,
+            target = "cloud file index sync status",
+            feature = "文件夹大小与排序",
+            featureKey = FeatureKeys.KEY_FILE_PAGE_CUSTOMIZE,
+        ),
         DexKitTargetDescriptor(
             id = IntlDeviceFingerprintDexKitResolver.CACHE_ID,
             target = "intl OAID fields and personal config bindings",
@@ -157,6 +164,11 @@ internal object BaiduIntlDexKitTargetRegistry : DexKitTargetRegistry {
         val tasks = mutableListOf<DexKitWarmUpTask>()
         fun available(featureKey: String): Boolean = host.isFeatureAvailable(featureKey)
 
+        if (available(FeatureKeys.KEY_FILE_PAGE_CUSTOMIZE)) {
+            tasks += DexKitWarmUpTask(FolderSizeIndexResolver.CACHE_ID, FolderSizeIndexResolver.cacheIds) {
+                FolderSizeIndexResolver.resolve(classLoader) != null
+            }
+        }
         if (available(FeatureKeys.KEY_SHOW_DEVICE_FINGERPRINT)) {
             tasks += DexKitWarmUpTask(IntlDeviceFingerprintDexKitResolver.CACHE_ID) {
                 IntlDeviceFingerprintDexKitResolver.resolve(classLoader) != null

@@ -7,6 +7,7 @@ import com.xiyunmn.puredupan.hook.dexkit.DexKitTargetDescriptor
 import com.xiyunmn.puredupan.hook.dexkit.DexKitTargetRegistry
 import com.xiyunmn.puredupan.hook.dexkit.DexKitWarmUpTask
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.DownloadOpenWithBindingsResolver
+import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.folder.FolderSizeIndexResolver
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.BaiduChangeSkinDexKitResolver
 import com.xiyunmn.puredupan.hook.feature.baidu.domestic.performance.DomesticDynamicPluginAutoDecisionDexKitResolver
 import com.xiyunmn.puredupan.hook.feature.baidu.domestic.performance.DomesticVideoAdPreloadDexKitResolver
@@ -17,6 +18,12 @@ import com.xiyunmn.puredupan.hook.feature.baidu.shared.video.BaiduVideoSpeedUnlo
 
 internal object BaiduDomesticDexKitTargetRegistry : DexKitTargetRegistry {
     override val descriptors = listOf(
+        DexKitTargetDescriptor(
+            id = FolderSizeIndexResolver.CACHE_ID,
+            target = "cloud file index sync status",
+            feature = "文件夹大小与排序",
+            featureKey = FeatureKeys.KEY_FILE_PAGE_CUSTOMIZE,
+        ),
         DexKitTargetDescriptor(
             id = DownloadOpenWithBindingsResolver.CACHE_ID,
             target = "current download page edit model bindings",
@@ -82,6 +89,11 @@ internal object BaiduDomesticDexKitTargetRegistry : DexKitTargetRegistry {
         val tasks = mutableListOf<DexKitWarmUpTask>()
         fun available(featureKey: String): Boolean = host.isFeatureAvailable(featureKey)
 
+        if (available(FeatureKeys.KEY_FILE_PAGE_CUSTOMIZE)) {
+            tasks += DexKitWarmUpTask(FolderSizeIndexResolver.CACHE_ID, FolderSizeIndexResolver.cacheIds) {
+                FolderSizeIndexResolver.resolve(classLoader) != null
+            }
+        }
         if (available(FeatureKeys.KEY_DOWNLOAD_OPEN_WITH)) {
             tasks += DexKitWarmUpTask(DownloadOpenWithBindingsResolver.CACHE_ID, DownloadOpenWithBindingsResolver.cacheIds) {
                 DownloadOpenWithBindingsResolver.resolve(classLoader) != null

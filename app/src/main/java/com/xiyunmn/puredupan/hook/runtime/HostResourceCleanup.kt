@@ -3,6 +3,7 @@ package com.xiyunmn.puredupan.hook.runtime
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.Home26CustomizeHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeCustomizeHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.floatingbar.FloatingBottomBarHook
+import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.folder.FolderSizeDisplay
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.video.subtitle.VideoSubtitleHook
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeSaveCardBindingResolver
 import com.xiyunmn.puredupan.hook.feature.baidu.shared.ui.HomeSavedHistoryCache
@@ -58,6 +59,7 @@ internal object HostResourceCleanup {
         failures.run("Home26CustomizeHook") { Home26CustomizeHook.disposeForReload(failures) }
         failures.run("HomeSaveCardBindingResolver") { HomeSaveCardBindingResolver.disposeForReload() }
         failures.run("FloatingBottomBarHook") { FloatingBottomBarHook.disposeForReload(failures) }
+        failures.run("FolderSizeDisplay") { FolderSizeDisplay.disposeForReload() }
         failures.run("VideoSubtitleHook") { VideoSubtitleHook.disposeForReload(failures) }
         failures.run("HomeUiModeRuntime") { HomeUiModeRuntime.disposeForReload() }
         failures.run("HomeSavedHistoryCache") { HomeSavedHistoryCache.disposeForReload() }
