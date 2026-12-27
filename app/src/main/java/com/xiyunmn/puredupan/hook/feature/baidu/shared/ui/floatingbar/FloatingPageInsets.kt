@@ -265,6 +265,25 @@ internal class FloatingPageInsets(
         return location[1]
     }
 
+    // 子目录入场时新旧列表会同时挂在同一页面。分批检查新分支期间，只采样
+    // 仍在底栏下方的原生文件列表，避免把尚未检查的整页交给离屏渲染。
+    private fun visibleFileList(top: Int): View? {
+        parent.getLocationInWindow(location)
+        val center = location[0] + parent.width / 2
+        for (target in targets.values) {
+            if (target.kind != Kind.LIST) continue
+            val view = target.view
+            val files = view.id == fileListId || view.javaClass.name == BaiduFilePageHookPoints.FILE_LIST_RECYCLER_VIEW ||
+                view is AbsListView && (view.parent as? View)?.id.let { it == fileRootId || it == fileBackgroundId }
+            if (!files || !view.isAttachedToWindow || !view.isShown || view.alpha <= 0f) continue
+            val y = windowTop(view)
+            if (location[0] < center && location[0] + view.width > center &&
+                y <= top && y + view.height > top + clearance
+            ) return view
+        }
+        return null
+    }
+
     private fun applyInsets() {
         val content = page ?: return
         val extent = (parent.height - barTop).coerceAtLeast(0)
@@ -307,7 +326,8 @@ internal class FloatingPageInsets(
         }
         // 共享页面会预加载相邻 WebView。只允许采样当前可见的原生会话列表。
         setSource(when {
-            pending -> null
+            pending && nativeListsOnly -> null
+            pending -> visibleFileList(top)
             nativeListsOnly -> nativeList
             else -> content
         })
